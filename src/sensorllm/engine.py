@@ -77,7 +77,7 @@ def _load_hf_token(env_path: Path = Path(".env")) -> None:
 class Engine:
     """Batched greedy text generation backed by vLLM."""
 
-    def __init__(self, config: ModelConfig) -> None:
+    def __init__(self, config: ModelConfig, gpu_memory_utilization: float | None = None) -> None:
         check_single_gpu()
         if not os.environ.get("HF_HOME"):
             raise RuntimeError("HF_HOME is unset; it must point at the project hf_cache")
@@ -85,12 +85,13 @@ class Engine:
         from vllm import LLM  # lazy: heavy import, needs GPU
 
         self.config = config
+        self.gpu_memory_utilization = gpu_memory_utilization or GPU_MEMORY_UTILIZATION
         self.llm = LLM(
             model=config.hf_id,
             revision=config.revision,
             tokenizer_revision=config.revision,
             dtype=config.dtype,
-            gpu_memory_utilization=GPU_MEMORY_UTILIZATION,
+            gpu_memory_utilization=self.gpu_memory_utilization,
         )
         self.tokenizer = self.llm.get_tokenizer()
 
@@ -127,13 +128,17 @@ class Engine:
             "hf_id": self.config.hf_id,
             "revision": self.config.revision,
             "dtype": self.config.dtype,
-            "gpu_memory_utilization": GPU_MEMORY_UTILIZATION,
+            "gpu_memory_utilization": self.gpu_memory_utilization,
             "gpu_name": torch.cuda.get_device_name(0),
             "model_config": asdict(self.config),
         }
 
 
-def load_engine(model_cfg_path: str | Path) -> Engine:
-    """Read the model YAML and construct the vLLM engine (one explicit GPU only)."""
+def load_engine(model_cfg_path: str | Path, gpu_memory_utilization: float | None = None) -> Engine:
+    """Read the model YAML and construct the vLLM engine (one explicit GPU only).
+
+    ``gpu_memory_utilization`` overrides the 0.85 default (instrument-validation knob for
+    cohabiting a shared GPU); the value used is recorded in ``engine_meta``.
+    """
     check_single_gpu()
-    return Engine(load_model_config(model_cfg_path))
+    return Engine(load_model_config(model_cfg_path), gpu_memory_utilization)

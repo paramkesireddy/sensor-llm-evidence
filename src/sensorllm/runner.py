@@ -179,7 +179,8 @@ def run(
     resume: Path | None = None,
     runs_root: Path = REPO_ROOT / "runs",
     data_root: Path | None = None,
-    engine_factory: Callable[[Path], EngineLike] | None = None,
+    engine_factory: Callable[..., EngineLike] | None = None,
+    gpu_mem_util: float | None = None,
 ) -> Path:
     """Run every (arm, item) job not already recorded; return the run directory."""
     model_cfg, task_cfg = Path(model_cfg), Path(task_cfg)
@@ -226,7 +227,7 @@ def run(
     if engine_factory is None:
         from sensorllm.engine import load_engine as engine_factory  # lazy: vLLM import
     t0 = time.perf_counter()
-    engine = engine_factory(model_cfg)
+    engine = engine_factory(model_cfg, gpu_mem_util)
     load_s = time.perf_counter() - t0
     print(f"engine loaded in {load_s:.1f}s", flush=True)
 

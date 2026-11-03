@@ -16,11 +16,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run-type", required=True, choices=["instrument_validation", "confirmatory"])
     ap.add_argument("--gpu", required=True, help="single GPU index; sets CUDA_VISIBLE_DEVICES")
     ap.add_argument("--tag", default=None, help="run-dir suffix (default: run type)")
+    ap.add_argument("--gpu-mem-util", type=float, default=None,
+                    help="vLLM gpu_memory_utilization override (default 0.85)")
     ap.add_argument("--resume", type=Path, default=None, help="existing run dir to resume")
     a = ap.parse_args(argv)
 
     if not a.gpu.isdigit():
         ap.error("--gpu must be exactly one integer GPU index")
+    if a.gpu_mem_util is not None and not 0.0 < a.gpu_mem_util <= 0.85:
+        ap.error("--gpu-mem-util must be in (0, 0.85]")
     os.environ["CUDA_VISIBLE_DEVICES"] = a.gpu  # before any torch/vLLM import
 
     import yaml
@@ -29,7 +33,8 @@ def main(argv: list[str] | None = None) -> int:
 
     classes = yaml.safe_load(a.task_cfg.read_text())["classes"]
     items = [(gt, i) for gt in classes for i in range(1, a.items + 1)]
-    run(a.model_cfg, a.task_cfg, a.arms.split(","), items, a.run_type, tag=a.tag, resume=a.resume)
+    run(a.model_cfg, a.task_cfg, a.arms.split(","), items, a.run_type, tag=a.tag, resume=a.resume,
+        gpu_mem_util=a.gpu_mem_util)
     return 0
 
 
