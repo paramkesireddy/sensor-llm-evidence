@@ -2,8 +2,10 @@
 __pycache__/
 *.pyc
 .env
-data/
-runs/
-hf_cache/
-models/
+/data/
+/models/
+/hf_cache/
+/runs/**
+!/runs/**/
+!/runs/**/MANIFEST.json
 *.ipynb_checkpoints

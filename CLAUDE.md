@@ -9,6 +9,7 @@
    HAPT loader counts (127/120/120/183/60; LIE_TO_SIT eval cap 58), protocol
    adjacency stats (same-user 75-84% basic classes), byte-fidelity of our render
    to the IoT-Agent template at upstream commit 1af61d1, parser golden set.
+   Pilot regression oracles in tests/ are engineering checks; corrections to documented transcription artifacts are made in-place with a comment and commit note. prereg/ amendments are reserved for the scientific protocol (P1–P6, stats plan).
 4. runs/ is append-only; supersede, never delete or rewrite.
 5. Every deviation from the baseline's released code is logged in
    audit/DEVIATIONS.md the moment it is introduced.
