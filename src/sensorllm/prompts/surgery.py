@@ -14,6 +14,8 @@ Added for the confirmatory registry (new, not pilot ports; same string-surgery s
 
 - ``consistent_swap``: both stats and sequence of the test block from one donor.
 - ``swap_option_order``: reorder the Objective and final-QUESTION option lists only.
+- ``reorder_option_lists``: reorder EVERY option list (asserted count).
+- ``swap_examples_2cls``: exchange the two 2-cls example bodies (data + label).
 """
 
 from __future__ import annotations
@@ -177,3 +179,53 @@ def swap_option_order(p: str, ordered_cands: list[str] | tuple[str, ...]) -> str
     q1 = min(stops)
     tail = tail[:q0] + _rewrite_one(tail[q0:q1], ordered, "final QUESTION") + tail[q1:]
     return head + MARKER + tail
+
+
+def reorder_option_lists(p: str, ordered_cands: list[str] | tuple[str, ...], expected: int) -> str:
+    """Rewrite EVERY candidate option list in ``p`` to ``ordered_cands``; assert the count.
+
+    Each list keeps its own bracket/quote bytes. ``expected`` is the per-arm count (2-cls:
+    4 in the full prompt — Objective, EXAMPLE1 QUESTION, EXAMPLE2 QUESTION, final
+    QUESTION; 2 after demo ablation). Raises if the count differs or a list is not a
+    permutation of ``ordered_cands``.
+    """
+    ordered = list(ordered_cands)
+    matches = list(_OPTLIST_RE.finditer(p))
+    if len(matches) != expected:
+        raise ValueError(f"expected {expected} option lists, found {len(matches)}")
+    out, last = [], 0
+    for m in matches:
+        out.append(p[last : m.start()])
+        out.append(_rewrite_one(m.group(0), ordered, f"option list at {m.start()}"))
+        last = m.end()
+    out.append(p[last:])
+    return "".join(out)
+
+
+# 2-cls example section, as emitted by the template's cls_num=2 path. Slot-specific bytes
+# (slot 1: "\nQUESTION:\n<q> [..]\nTrue ANSWER: X\n\n"; slot 2: "\n\nQUESTION:\n<q>[..]\n
+# True ANSWER: Y") are template whitespace that belongs to the POSITION.
+_EX2_RE = re.compile(
+    r"EXAMPLE1:\n(?P<d1>.*?)(?P<s1>\nQUESTION:\n[^\n]*\nTrue ANSWER: )(?P<a1>[A-Z_]+)"
+    r"(?P<mid>\n\nEXAMPLE2:\n)(?P<d2>.*?)(?P<s2>\n\nQUESTION:\n[^\n]*\nTrue ANSWER: )"
+    r"(?P<a2>[A-Z_]+)(?=\nYou need to comprehensively)",
+    flags=re.DOTALL,
+)
+
+
+def swap_examples_2cls(p: str) -> str:
+    """Exchange the two 2-cls example bodies (sensor data + True ANSWER label).
+
+    Headers stay sequential (EXAMPLE1, EXAMPLE2) and each slot keeps its own template
+    scaffold (QUESTION line, whitespace), so position-specific bytes carry no class
+    information; only which class's demo sits in which position changes.
+    """
+    ms = list(_EX2_RE.finditer(p))
+    if len(ms) != 1:
+        raise ValueError(f"expected exactly one 2-cls example section, found {len(ms)}")
+    m = ms[0]
+    g = m.groupdict()
+    new = (
+        f"EXAMPLE1:\n{g['d2']}{g['s1']}{g['a2']}{g['mid']}{g['d1']}{g['s2']}{g['a1']}"
+    )
+    return p[: m.start()] + new + p[m.end() :]

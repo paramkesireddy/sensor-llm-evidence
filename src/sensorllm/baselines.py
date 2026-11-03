@@ -4,11 +4,12 @@ Features: the 12 summary statistics the prompt shows — mean and variance of ac
 gyro X/Y/Z — each rounded to 3 decimals exactly as the vendored template prints them
 (``np.around(..., 3)``), so the classical models see the same numbers the LLM sees.
 
-Matched access (per 3-cls item ``(gt, i)``): the training set is EXACTLY the
+Matched access (per 3-cls item ``(gt, i)``; P4): the training set is EXACTLY the
 ``demos_theirs`` segments of that prompt (one per candidate class); features are z-scored
-with the mean/std of those demo segments only (zero std -> 1), then the test item is
-classified by nearest centroid and by 1-NN (Euclidean). With one demo per class the
-centroid IS the demo, so the two coincide by construction; both are reported as specified.
+with the mean/std of those demo segments only (zero std -> 1), then the test item gets the
+label of the nearest demo (Euclidean): the "nearest-exemplar" classifier. With one demo
+per class, nearest-exemplar == 1-NN == nearest-centroid (each class centroid IS its single
+demo), so a single baseline is reported.
 
 Full access (context only): logistic regression and random forest on all segments of the
 candidate classes, subject-held-out ``GroupKFold`` (groups = user), standardized inside
@@ -48,17 +49,13 @@ def _zscore(train: np.ndarray, test: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 
 def matched_access(data: Data, gt: str, i: int, cands: Sequence[str]) -> dict[str, str]:
-    """Nearest-centroid and 1-NN predictions for item ``data[gt][i]`` from its demos only."""
+    """Nearest-exemplar prediction for item ``data[gt][i]`` from its demos only."""
     demos = demos_theirs(data, gt, i, cands)
     labels = list(demos)
-    y = np.asarray(labels)
     xtr = np.stack([features(demos[c]) for c in labels])
     xte = features(data[LABEL2ID[gt]][i])[None, :]
     ztr, zte = _zscore(xtr, xte)
-    centroids = {c: ztr[y == c].mean(axis=0) for c in labels}
-    nc = min(labels, key=lambda c: float(np.linalg.norm(zte[0] - centroids[c])))
-    nn = labels[int(np.argmin(np.linalg.norm(ztr - zte, axis=1)))]
-    return {"nearest_centroid": nc, "one_nn": nn}
+    return {"nearest_exemplar": labels[int(np.argmin(np.linalg.norm(ztr - zte, axis=1)))]}
 
 
 def full_access(data: Data, cands: Sequence[str]) -> dict[str, list[tuple[str, int, str]]]:

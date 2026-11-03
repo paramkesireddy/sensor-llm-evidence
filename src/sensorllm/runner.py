@@ -48,7 +48,8 @@ from sensorllm.prompts.render import render, render2
 from sensorllm.prompts.surgery import (
     ablate,
     consistent_swap,
-    swap_option_order,
+    reorder_option_lists,
+    swap_examples_2cls,
     swap_test_seq,
     swap_test_stats,
 )
@@ -143,17 +144,31 @@ def _donor_arm(swap, key: str, render_fn, order: bool) -> ArmFn:
     return fn
 
 
-def _seeded_order(p: str, gt: str, cands: Sequence[str], rng) -> tuple[str, list[str]]:
-    """2-cls: 50/50 GT-first vs GT-second option order (``rng.random() < 0.5`` -> GT first)."""
+def _seeded_order(p: str, gt: str, cands: Sequence[str], rng, expected: int = 2):
+    """2-cls: 50/50 GT-first vs GT-second order (``rng.random() < 0.5`` -> GT first), applied
+    to EVERY option list in ``p`` (``expected`` = 4 full prompt, 2 after demo ablation)."""
     (other,) = [c for c in cands if c != gt]
     order = [gt, other] if rng.random() < 0.5 else [other, gt]
-    return swap_option_order(p, order), order
+    return reorder_option_lists(p, order, expected), order
+
+
+def _randorder_full(data, gt, i, cands, rng):
+    """2-cls full prompt with ALL format-position cues randomized: every option list to a
+    seeded order (4 lists) AND, on an independent second coin, the two example bodies
+    swapped (``example_swap``; headers stay EXAMPLE1/EXAMPLE2)."""
+    p = _render2(data, gt, i, cands)
+    (other,) = [c for c in cands if c != gt]
+    order = [gt, other] if rng.random() < 0.5 else [other, gt]
+    example_swap = bool(rng.random() < 0.5)
+    if example_swap:
+        p = swap_examples_2cls(p)
+    return reorder_option_lists(p, order, 4), {"order": order, "example_swap": example_swap}
 
 
 def _randorder(render_fn, **flags: bool) -> ArmFn:
     def fn(data, gt, i, cands, rng):
         p = ablate(render_fn(data, gt, i, cands), **flags)
-        p, order = _seeded_order(p, gt, cands, rng)
+        p, order = _seeded_order(p, gt, cands, rng, expected=2)
         return p, {"order": order}
 
     return fn
@@ -175,7 +190,7 @@ ARMS3: dict[str, ArmFn] = {
 
 ARMS2: dict[str, ArmFn] = {
     "gtfirst_full": _ablated(_render2),
-    "randorder_full": _randorder(_render2),
+    "randorder_full": _randorder_full,
     "seq_stats_rand": _randorder(_render2, **ABL_SEQ_STATS),
     "conflict_stats_rand": _donor_arm(swap_test_stats, "stats_class", _render2, order=True),
     "conflict_seq_rand": _donor_arm(swap_test_seq, "seq_class", _render2, order=True),

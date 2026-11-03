@@ -12,13 +12,15 @@ import pytest
 
 from sensorllm.data.hapt import load_hapt
 from sensorllm.demos import demos_shuffled, demos_theirs, donor_seg
-from sensorllm.prompts.render import render
+from sensorllm.prompts.render import CANDS2, render, render2
 from sensorllm.prompts.surgery import (
     MARKER,
     ablate,
     consistent_swap,
+    reorder_option_lists,
     seq_lines,
     stats_lines,
+    swap_examples_2cls,
     swap_option_order,
     swap_test_seq,
     swap_test_stats,
@@ -247,3 +249,88 @@ def test_perm_arm_follows_recorded_permutation(data):
         gt_demo = data[{"LAYING": 6, "WALKING_UPSTAIRS": 2, "LIE_TO_SIT": 10}[j.gt]][j.i + 1]
         assert STATS_RE.findall(ex) == stats_lines(gt_demo)
     assert len(seen) > 1  # permutation actually varies across items
+
+
+# ---- 2-cls full-format randomization (randorder_full) ---------------------------------------
+
+WALKING, STANDING = 1, 5
+OPT_RE = re.compile(r"\[('?)([A-Z_]+(?:, [A-Z_]+)+)\1\]")
+
+
+@pytest.fixture(scope="module")
+def p2(data):
+    return render2(data[WALKING][1], "WALKING", demos_theirs(data, "WALKING", 1, CANDS2), CANDS2)
+
+
+def _ex_section(prompt):
+    return prompt.index("EXAMPLE1:"), prompt.index("\nYou need to comprehensively")
+
+
+def test_reorder_option_lists_full_2cls(p2):
+    q = reorder_option_lists(p2, ["STANDING", "WALKING"], 4)
+    assert [m.group(2) for m in OPT_RE.finditer(q)] == ["STANDING, WALKING"] * 4
+    changed = _changed_lines(p2, q)
+    lines_p = p2.split("\n")
+    assert len(changed) == 4
+    assert all("[WALKING, STANDING]" in lines_p[k] for k in changed)
+    assert p2.replace("[WALKING, STANDING]", "[STANDING, WALKING]") == q  # nothing else moved
+
+
+def test_reorder_option_lists_ablated_2cls(p2):
+    a = ablate(p2, role=False, demos=False, cot=False)
+    q = reorder_option_lists(a, ["STANDING", "WALKING"], 2)
+    assert len(_changed_lines(a, q)) == 2
+
+
+@pytest.mark.parametrize("wrong", [3, 2])
+def test_reorder_option_lists_asserts_count(p2, wrong):
+    with pytest.raises(ValueError, match="expected"):
+        reorder_option_lists(p2, ["STANDING", "WALKING"], wrong)
+
+
+def test_swap_examples_2cls(data, p2):
+    q = swap_examples_2cls(p2)
+    a, b = _ex_section(p2)
+    qa, qb = _ex_section(q)
+    assert p2[:a] == q[:qa] and p2[b:] == q[qb:]  # bytes outside the example section identical
+    assert qb - qa == b - a  # same length: pure exchange
+    ex1 = q[qa : q.index("EXAMPLE2:")]
+    ex2 = q[q.index("EXAMPLE2:") : qb]
+    assert STATS_RE.findall(ex1) == stats_lines(data[STANDING][0])  # contrast demo now first
+    assert STATS_RE.findall(ex2) == stats_lines(data[WALKING][2])
+    assert ex1.rstrip().endswith("True ANSWER: STANDING")
+    assert ex2.rstrip().endswith("True ANSWER: WALKING")
+    # slot scaffolds stay with the position (slot 1 " [", slot 2 "[" before the option list)
+    assert "following options: [WALKING, STANDING]\nTrue ANSWER: STANDING" in ex1
+    assert "following options:[WALKING, STANDING]\nTrue ANSWER: WALKING" in ex2
+    assert swap_examples_2cls(q) == p2  # involution
+
+
+def test_randorder_full_arm(data):
+    from sensorllm.runner import build_jobs
+
+    items = [(g, i) for g in CANDS2 for i in range(1, 21)]
+    jobs = build_jobs(data, ["randorder_full", "gtfirst_full"], items, CANDS2)
+    rand = [j for j in jobs if j.arm == "randorder_full"]
+    base = {(j.gt, j.i): j.prompt for j in jobs if j.arm == "gtfirst_full"}
+    orders, swaps = set(), set()
+    for j in rand:
+        order, sw = j.meta["order"], j.meta["example_swap"]
+        orders.add(tuple(order) == (j.gt, *[c for c in CANDS2 if c != j.gt]))
+        swaps.add(sw)
+        assert [m.group(2) for m in OPT_RE.finditer(j.prompt)] == [", ".join(order)] * 4
+        expected = base[(j.gt, j.i)]
+        if sw:
+            expected = swap_examples_2cls(expected)
+        assert reorder_option_lists(expected, order, 4) == j.prompt  # nothing else changed
+        (other,) = [c for c in CANDS2 if c != j.gt]
+        first = j.prompt[j.prompt.index("EXAMPLE1:") : j.prompt.index("EXAMPLE2:")]
+        assert first.rstrip().endswith(f"True ANSWER: {other if sw else j.gt}")
+    assert orders == {True, False} and swaps == {True, False}  # both coins vary
+
+
+def test_gtfirst_full_unchanged(data, p2):
+    from sensorllm.runner import build_jobs
+
+    (j,) = build_jobs(data, ["gtfirst_full"], [("WALKING", 1)], CANDS2)
+    assert j.prompt == p2
