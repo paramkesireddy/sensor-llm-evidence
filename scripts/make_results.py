@@ -54,6 +54,12 @@ def analyse_generic(run: T.Run) -> dict[str, Any]:
             "parser_diagnostic": T.parser_diagnostic(p)}
 
 
+def analyse_har2(run: T.Run) -> dict[str, Any]:
+    p = T.Paired(run)
+    return {"arms": {r["arm"]: r for r in T.arm_table(p)}, "P1": T.p1(p),
+            "diagnostics": T.har2_diagnostics(p), "parser_diagnostic": T.parser_diagnostic(p)}
+
+
 # ------------------------------------------------------------------------- rendering
 def pct(x: float | None, d: int = 1) -> str:
     return "n/a" if x is None or math.isnan(x) else f"{100 * x:.{d}f}"
@@ -92,9 +98,12 @@ def render(run: T.Run, res: dict[str, Any], classical: T.Run | None, sha: str) -
         L.append(f"| {a} | {r['n']} | {pct(r['raw_acc'])} [{pct(r['raw_acc_lo'])}, "
                  f"{pct(r['raw_acc_hi'])}] | {pct(r['cond_acc'])} | {pct(r['abstain_rate'])} "
                  f"| {r['n_answered']} | {r['n_parse_error']} |")
-    L += ["", ("For conflict_stats, conflict_seq, consistent_swap, `raw acc` is pred == gt "
+    donor_arms = ", ".join(a for a in res["arms"] if a in T.DONOR_ARMS)
+    L += ["", (f"For {donor_arms}, `raw acc` is pred == gt "
           "(the class of the untouched channel / the original item), not an accuracy; see "
           "the donor readout.")]
+    if "P1" in res:
+        return "\n".join(L + _render_har2(res) + _diag(res) + _opnote()) + "\n"
     if "P3" not in res:
         return "\n".join(L + _diag(res)) + "\n"
     P3, P5, P7, PC = res["P3"], res["P5"], res["P7"], res["P2_conflict"]
@@ -179,6 +188,64 @@ def render(run: T.Run, res: dict[str, Any], classical: T.Run | None, sha: str) -
     return "\n".join(L) + "\n"
 
 
+def _opnote() -> list[str]:
+    return ["", "## Operationalization notes", "",
+            ("P1 definitions (reference arm seq_stats_rand; motion = pred == WALKING over "
+             "answered items) were set by the PI after the aggregate per-arm table above was "
+             "seen; the abstention clause follows prereg/AMENDMENTS.md A1 (with its "
+             "disclosure). Other open choices are marked `[op]` in "
+             "`src/sensorllm/analysis/tables.py`.")]
+
+
+def _render_har2(res: dict[str, Any]) -> list[str]:
+    P1, D = res["P1"], res["diagnostics"]
+    L = ["", "## P1 — contradiction vs motion (HAR-2cls conflict arms, randomized format)", "",
+         (f"- reference arm `{P1['reference_arm']}` abstention r = "
+          f"{pct(P1['reference_abstain'])}; spike threshold max(2r, 5 pts) = "
+          f"{pct(P1['spike_threshold'])} (AMENDMENTS.md A1)"), "",
+         ("| arm (transplant direction) | answered | P(pred=WALKING \\| answered) [95% CI] "
+          "| abstain | >=65% | abstain <= r+10 | spike | split 45-55 | binom p (>0.65) |"),
+         "|---|---|---|---|---|---|---|---|---|"]
+    for arm, d in P1["directions"].items():
+        L.append(f"| {arm} | {d['n_answered']}/{d['n']} | {ci(d['p_walking_answered'])} | "
+                 f"{pct(d['abstain'])} | {d['motion_ok']} | {d['abstain_within_10']} | "
+                 f"{d['spike']} | {d['split_45_55']} | {d['binom_p_gt_65']:.4f} |")
+    L += ["", f"- **verdict: {P1['verdict']}**", "",
+          "## Diagnostics (not tests)", "",
+          "### P(pred == last-listed option) per arm", "",
+          "| arm | P(last-listed) | over answered | items where last-listed = gt |",
+          "|---|---|---|---|"]
+    for arm, d in D["last_listed"].items():
+        L.append(f"| {arm} | {pct(d['p_last_listed'])} | {pct(d['p_last_listed_answered'])} "
+                 f"| {d['n_last_listed_shown_gt']} |")
+    b = D["walking_base_rate_ref"]
+    L += ["", (f"### WALKING base rate in {T.P1_REF}: P(pred=WALKING | answered) = "
+               f"{pct(b['p_walking_answered'])} (gt WALKING {pct(b['by_gt']['WALKING'])}, "
+               f"gt STANDING {pct(b['by_gt']['STANDING'])})"), "",
+          "### Conflict arms per gt: follow-kept (pred = gt) vs follow-donor", "",
+          "| arm | gt | donor | n | follow-kept | follow-donor | abstain |",
+          "|---|---|---|---|---|---|---|"]
+    for arm, per in D["conflict_per_gt"].items():
+        for g, r in per.items():
+            L.append(f"| {arm} | {g} | {r['donor_class']} | {r['n']} | {pct(r['p_gt'])} | "
+                     f"{pct(r['p_donor'])} | {pct(r['abstain'])} |")
+    mc = D["mcnemar_gtfirst_vs_randorder"]
+    L += ["", ("### McNemar (exact) gtfirst_full vs randorder_full (IDENTIFICATION: total "
+               "format-position leak)"), "",
+          (f"- gtfirst-only correct {mc['n_a_only']}, randorder-only correct {mc['n_b_only']}; "
+           f"p = {mc['p']:.4f}; raw delta (randorder − gtfirst) {ci(mc['delta_raw_b_minus_a'])} "
+           "pts")]
+    if "holm_all" in res:
+        H = res["holm_all"]
+        L += ["", "## Holm–Bonferroni across P1, P3, P5, P7 (this model)", "",
+              (f"Supersedes the P3/P5/P7-only Holm table in `{H['har3_run']}/RESULTS.md` "
+               "(that file is kept as written). P4/P6 are threshold / scale checks."), "",
+              "| family | source run | Holm input | p | p (Holm) |", "|---|---|---|---|---|"]
+        for k, h in H["families"].items():
+            L.append(f"| {k} | {h['run']} | {h['kind']} | {h['p']:.4f} | {h['p_holm']:.4f} |")
+    return L
+
+
 def _diag(res: dict[str, Any]) -> list[str]:
     L = ["", "## Instrument diagnostic (NOT pre-registered; descriptive)", "",
          ("Replies whose FIRST mentioned candidate differs from the frozen parser's "
@@ -210,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm-run", type=Path, action="append", required=True)
     ap.add_argument("--classical-run", type=Path, default=None)
     ap.add_argument("--numbers", type=Path, default=Path("paper/numbers.json"))
+    ap.add_argument("--rewrite", type=Path, action="append", default=[],
+                    help="run dir whose existing RESULTS.md may be regenerated (explicit only)")
     a = ap.parse_args(argv)
     sha, dirty = analysis_git_state()
     if dirty:
@@ -230,15 +299,36 @@ def main(argv: list[str] | None = None) -> int:
             for kk, vv in v.items():
                 numbers[f"{classical.manifest['task']}.classical.{k}.{kk}"] = {
                     "value": vv, "run": classical.name, "git_sha": classical.manifest["git_sha"]}
+    done = []
     for path in a.llm_run:
         run = T.load_run(path)
         src(run)
         task = run.manifest["task"]
         use_cls = classical if (classical and classical.manifest["task"] == task) else None
-        res = analyse_har3(run, use_cls) if task == "har3" else analyse_generic(run)
+        res = (analyse_har3(run, use_cls) if task == "har3"
+               else analyse_har2(run) if task == "har2" else analyse_generic(run))
+        done.append((run, res, use_cls))
+    by_model: dict[str, dict[str, tuple[T.Run, dict]]] = {}
+    for run, res, _ in done:
+        by_model.setdefault(run.manifest["model"], {})[run.manifest["task"]] = (run, res)
+    for tasks in by_model.values():
+        if {"har2", "har3"} <= tasks.keys():
+            (r2, res2), (r3, res3) = tasks["har2"], tasks["har3"]
+            fams = {"P1": (r2, res2["P1"]), "P3": (r3, res3["P3"]), "P5": (r3, res3["P5"]),
+                    "P7": (r3, res3["P7"])}
+            h = T.holm_families({k: v for k, (_, v) in fams.items()})
+            res2["holm_all"] = {"har3_run": str(r3.path), "families": {
+                k: {**h[k], "run": r.name, "kind": v["p_holm_input_kind"]}
+                for k, (r, v) in fams.items()}}
+    rewrite = {Path(x).resolve() for x in a.rewrite}
+    for run, res, use_cls in done:
+        task = run.manifest["task"]
         out_md = run.path / "RESULTS.md"
         text = render(run, res, use_cls, sha)
-        if out_md.exists():  # runs/ is append-only: never rewrite; flag any drift
+        if out_md.exists() and run.path.resolve() in rewrite:
+            out_md.write_text(text)
+            print(f"REWROTE {out_md} (explicit --rewrite; previous version in git history)")
+        elif out_md.exists():  # runs/ is append-only: never rewrite; flag any drift
             def strip(t: str) -> str:
                 return "\n".join(ln for ln in t.splitlines() if "analysis git SHA" not in ln)
             same = strip(out_md.read_text()) == strip(text)
@@ -251,6 +341,9 @@ def main(argv: list[str] | None = None) -> int:
             prov_p4 = {**prov, "also": use_cls.name, "also_git_sha": use_cls.manifest["git_sha"]}
         for k, v in flatten(res).items():
             p = prov_p4 if k.startswith("P4.") and use_cls is not None else prov
+            if k.startswith("holm_all."):
+                h3 = by_model[run.manifest["model"]]["har3"][0]
+                p = {**prov, "also": h3.name, "also_git_sha": h3.manifest["git_sha"]}
             numbers[f"{task}.{run.manifest['model']}.{k}"] = {"value": v, **p}
     a.numbers.parent.mkdir(parents=True, exist_ok=True)
     a.numbers.write_text(json.dumps(

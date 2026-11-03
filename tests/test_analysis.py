@@ -61,3 +61,53 @@ def test_conflict_rates_partition():
 
 def test_first_mention_diagnostic():
     assert T.first_mention("LAYING. Not walking upstairs.", C) == "LAYING"
+
+
+TASK2 = Path("configs/tasks/har2.yaml")
+
+
+def _run2(records):
+    m = {"task_cfg": str(TASK2), "config_hashes": {"task_cfg": T._sha256(TASK2)}}
+    return T.Run(Path("synthetic2"), m, records)
+
+
+def _har2_records(walk_stats, walk_seq, ref_abstain=0):
+    """20 items per gt; ``walk_*`` = number of WALKING preds per conflict arm (of 40)."""
+    recs = []
+    for arm, n_walk, key in (("conflict_stats_rand", walk_stats, "stats_class"),
+                             ("conflict_seq_rand", walk_seq, "seq_class")):
+        k = 0
+        for gt, other in (("WALKING", "STANDING"), ("STANDING", "WALKING")):
+            for i in range(1, 21):
+                pred = "WALKING" if k < n_walk else "STANDING"
+                k += 1
+                recs.append(_rec(arm, gt, i, pred, {key: other, "order": [other, gt]}))
+    for gt in ("WALKING", "STANDING"):
+        for i in range(1, 21):
+            pred = None if (gt == "WALKING" and i <= ref_abstain) else gt
+            recs.append(_rec("seq_stats_rand", gt, i, pred, {"order": [gt, "STANDING"
+                                                                     if gt == "WALKING"
+                                                                     else "WALKING"]}))
+    return recs
+
+
+def test_p1_motion_veto_requires_both_directions():
+    assert T.p1(T.Paired(_run2(_har2_records(30, 30))))["verdict"] == "motion-veto supported"
+    assert T.p1(T.Paired(_run2(_har2_records(30, 20))))["verdict"].startswith("mixed")
+
+
+def test_p1_spike_threshold_floor_is_5pts_when_reference_zero():
+    out = T.p1(T.Paired(_run2(_har2_records(20, 20))))
+    assert out["spike_threshold"] == 0.05
+    assert out["verdict"].startswith("mixed")  # 50/50 split but no abstention spike
+    out = T.p1(T.Paired(_run2(_har2_records(20, 20, ref_abstain=4))))
+    assert abs(out["spike_threshold"] - 0.2) < 1e-12  # r = 4/40 -> 2r = 20 pts
+
+
+def test_last_listed_uses_meta_order():
+    recs = _har2_records(40, 0)
+    p = T.Paired(_run2(recs))
+    r = next(x for x in p.recs("conflict_stats_rand") if x["gt"] == "WALKING")
+    assert T._order(r, p.cands) == ["STANDING", "WALKING"]
+    r0 = {"gt": "STANDING", "meta": {}}
+    assert T._order(r0, ["WALKING", "STANDING"]) == ["STANDING", "WALKING"]

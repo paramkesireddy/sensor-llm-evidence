@@ -24,6 +24,15 @@ not spell out are marked [op]:
   supported (CI includes 0)". [op] Holm input: two-sided bootstrap p of the difference.
 - P2 ceiling = P(pred == donor_class) in consistent_swap (all items), per (gt, donor) pair
   and pooled. Conflict arms reported relative to it; no P1 verdict on 3-cls.
+- P1 (HAR-2cls; definitions set by the PI 2026-11-03, abstention clause per
+  prereg/AMENDMENTS.md A1): reference arm = seq_stats_rand (abstention r). In each conflict
+  item exactly one channel carries WALKING's data, so following motion = pred == WALKING
+  over answered items, per conflict arm (= transplant direction). Motion-veto iff
+  P(WALKING | answered) >= 65% in BOTH arms AND each arm's abstention <= r + 10 pts.
+  Inconsistency-handling iff abstention >= max(2r, 5 pts) AND P(WALKING | answered) in
+  [45%, 55%] [op: in both arms, mirroring "BOTH" in motion-veto]. Else "mixed".
+  [op] Holm input: intersection-union p for motion-veto = max over the two arms of the
+  exact one-sided binomial p for H0: P(WALKING | answered) <= 0.65.
 - P4 clause 2 [op]: "best LLM arm" = highest raw accuracy among arms whose test block is
   the item's own data (excludes conflict_stats, conflict_seq, consistent_swap, whose
   pred == gt is not an accuracy).
@@ -45,8 +54,12 @@ from sensorllm import stats as S
 from sensorllm.parsing import _pattern, _strip_option_echoes, normalize
 
 DONOR_ARMS = {"conflict_stats": "stats_class", "conflict_seq": "seq_class",
-              "consistent_swap": "donor_class"}
+              "consistent_swap": "donor_class",
+              "conflict_stats_rand": "stats_class", "conflict_seq_rand": "seq_class"}
 NOT_ACCURACY_ARMS = set(DONOR_ARMS)
+MOTION = "WALKING"
+P1_REF = "seq_stats_rand"
+P1_ARMS = ("conflict_stats_rand", "conflict_seq_rand")
 EQUIV_MARGIN = 0.05
 LIE_TO_SIT = "LIE_TO_SIT"
 
@@ -389,3 +402,80 @@ def parser_diagnostic(p: Paired) -> list[dict[str, Any]]:
         rows.append({"arm": arm, "n": len(recs), "n_first_ne_parsed": len(dis),
                      "rate": len(dis) / len(recs)})
     return rows
+
+
+# ---------------------------------------------------------------- HAR-2cls: P1 + diagnostics
+def _order(r: dict, cands: Sequence[str]) -> list[str]:
+    """Option order shown: meta.order for randomized arms; template order [gt, other] else."""
+    if "order" in r["meta"]:
+        return list(r["meta"]["order"])
+    (other,) = [c for c in cands if c != r["gt"]]
+    return [r["gt"], other]
+
+
+def p1(p: Paired) -> dict[str, Any]:
+    from scipy.stats import binom
+
+    ref_ab = 1 - p.answered(P1_REF).mean()
+    spike = max(2 * ref_ab, 0.05)
+    out: dict[str, Any] = {"reference_arm": P1_REF, "reference_abstain": float(ref_ab),
+                           "spike_threshold": float(spike), "directions": {}}
+    pvals = []
+    for arm in P1_ARMS:
+        pred, ans = p.pred(arm), p.answered(arm)
+        walk = (pred[ans] == MOTION).astype(float)
+        n, k = len(walk), int(walk.sum())
+        rate = float(walk.mean()) if n else float("nan")
+        dist = S.bootstrap(lambda idx, w=walk: w[idx].mean(), n) if n else np.array([np.nan])
+        pv = float(binom.sf(k - 1, n, 0.65)) if n else 1.0  # P(X >= k | 0.65)
+        pvals.append(pv)
+        ab = float(1 - ans.mean())
+        out["directions"][arm] = {
+            "n": len(pred), "n_answered": n, "n_walking": k,
+            "p_walking_answered": _ci_dict(rate, dist), "abstain": ab,
+            "binom_p_gt_65": pv,
+            "motion_ok": rate >= 0.65, "abstain_within_10": ab <= ref_ab + 0.10,
+            "spike": ab >= spike, "split_45_55": 0.45 <= rate <= 0.55}
+    d = out["directions"].values()
+    if all(x["motion_ok"] and x["abstain_within_10"] for x in d):
+        verdict = "motion-veto supported"
+    elif all(x["spike"] and x["split_45_55"] for x in d):
+        verdict = "inconsistency-handling supported"
+    else:
+        verdict = "mixed (neither pattern met; claim limited)"
+    out["verdict"] = verdict
+    out["p_holm_input"] = max(pvals)
+    out["p_holm_input_kind"] = ("IUT: max over directions of exact binomial p, "
+                                "H0 P(WALKING|answered) <= 0.65")
+    return out
+
+
+def har2_diagnostics(p: Paired) -> dict[str, Any]:
+    gt = p.gt()
+    last = {}
+    for arm in p.arms:
+        recs = p.recs(arm)
+        hit = [r["pred"] == _order(r, p.cands)[-1] for r in recs]
+        ans = [r["pred"] is not None for r in recs]
+        last[arm] = {"p_last_listed": float(np.mean(hit)),
+                     "p_last_listed_answered": (float(np.sum(hit) / np.sum(ans))
+                                                if any(ans) else None),
+                     "n_last_listed_shown_gt": int(sum(_order(r, p.cands)[-1] == r["gt"]
+                                                       for r in recs))}
+    ref = p.pred(P1_REF)
+    ref_ans = p.answered(P1_REF)
+    base = {"p_walking_answered": float((ref[ref_ans] == MOTION).mean()),
+            "by_gt": {g: float((ref[(gt == g) & ref_ans] == MOTION).mean()) for g in p.cands}}
+    per_gt: dict[str, Any] = {}
+    for arm in P1_ARMS:
+        pred, donor = p.pred(arm), _donor(p, arm)
+        per_gt[arm] = {g: {**_rates(pred[gt == g], gt[gt == g], donor[gt == g]),
+                           "donor_class": str(donor[gt == g][0])} for g in p.cands}
+    ca, cb = p.correct("gtfirst_full"), p.correct("randorder_full")
+    k, pv = S.mcnemar(ca, cb)
+    d, lo, hi = S.paired_bootstrap_delta(ca, cb)
+    mc = {"a": "gtfirst_full", "b": "randorder_full", "n_a_only": int(np.sum(ca & ~cb)),
+          "n_b_only": int(np.sum(~ca & cb)), "min_discordant": k, "p": pv,
+          "delta_raw_b_minus_a": {"est": d, "lo": lo, "hi": hi}}
+    return {"last_listed": last, "walking_base_rate_ref": base, "conflict_per_gt": per_gt,
+            "mcnemar_gtfirst_vs_randorder": mc}
