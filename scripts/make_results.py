@@ -236,14 +236,22 @@ def main(argv: list[str] | None = None) -> int:
         task = run.manifest["task"]
         use_cls = classical if (classical and classical.manifest["task"] == task) else None
         res = analyse_har3(run, use_cls) if task == "har3" else analyse_generic(run)
-        (run.path / "RESULTS.md").write_text(render(run, res, use_cls, sha))
+        out_md = run.path / "RESULTS.md"
+        text = render(run, res, use_cls, sha)
+        if out_md.exists():  # runs/ is append-only: never rewrite; flag any drift
+            def strip(t: str) -> str:
+                return "\n".join(ln for ln in t.splitlines() if "analysis git SHA" not in ln)
+            same = strip(out_md.read_text()) == strip(text)
+            print(f"kept existing {out_md} ({'unchanged' if same else 'DIFFERS from recompute'})")
+        else:
+            out_md.write_text(text)
+            print(f"wrote {out_md}")
         prov = {"run": run.name, "git_sha": run.manifest["git_sha"]}
         if use_cls is not None:
             prov_p4 = {**prov, "also": use_cls.name, "also_git_sha": use_cls.manifest["git_sha"]}
         for k, v in flatten(res).items():
             p = prov_p4 if k.startswith("P4.") and use_cls is not None else prov
             numbers[f"{task}.{run.manifest['model']}.{k}"] = {"value": v, **p}
-        print(f"wrote {run.path / 'RESULTS.md'}")
     a.numbers.parent.mkdir(parents=True, exist_ok=True)
     a.numbers.write_text(json.dumps(
         {"generated_at": datetime.now(UTC).isoformat(timespec="seconds"),

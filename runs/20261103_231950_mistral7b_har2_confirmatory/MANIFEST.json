@@ -1,0 +1,945 @@
+{
+  "accuracy_by_arm": {
+    "conflict_seq_rand": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.52,
+      "correct": 104,
+      "n": 200,
+      "parse_errors": 0
+    },
+    "conflict_stats_rand": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.455,
+      "correct": 91,
+      "n": 200,
+      "parse_errors": 0
+    },
+    "gtfirst_full": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.66,
+      "correct": 132,
+      "n": 200,
+      "parse_errors": 0
+    },
+    "randorder_full": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.75,
+      "correct": 150,
+      "n": 200,
+      "parse_errors": 0
+    },
+    "seq_stats_rand": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.525,
+      "correct": 105,
+      "n": 200,
+      "parse_errors": 0
+    }
+  },
+  "arms": [
+    "gtfirst_full",
+    "randorder_full",
+    "seq_stats_rand",
+    "conflict_stats_rand",
+    "conflict_seq_rand"
+  ],
+  "citable": true,
+  "config_hashes": {
+    "model_cfg": "6c9520db203353cc7a14d6d85aa0b5d83f703ae2a98e84b66d74e133df620ab3",
+    "task_cfg": "cf65a0f586c98ca63b6796bf5bc14ee1668d29b206a98494cb657323134c39d5"
+  },
+  "cuda_visible_devices": "5",
+  "ended_at": "2026-11-03T23:37:46+00:00",
+  "engine_meta": {
+    "disable_log_stats": false,
+    "dtype": "bfloat16",
+    "gpu_memory_utilization": 0.28,
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "hf_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "latency_source": "vllm RequestStateStats: last_token_ts - queued_ts (engine-core monotonic)",
+    "model_config": {
+      "dtype": "bfloat16",
+      "hf_id": "mistralai/Mistral-7B-Instruct-v0.3",
+      "max_new_tokens": 1024,
+      "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+      "temperature": 0.0
+    },
+    "python": "3.12.3",
+    "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+    "torch": "2.14.0+cu130",
+    "transformers": "5.20.2",
+    "vllm": "0.33.0"
+  },
+  "git_dirty": false,
+  "git_sha": "34a73192f96b964f3ee3cae197c15ac71dee6a7b",
+  "hf_home": "/mnt/bst/a100/cs8050/cs8050-pkesire2/trust27/hf_cache",
+  "hostname": "a100",
+  "items": [
+    [
+      "WALKING",
+      1
+    ],
+    [
+      "WALKING",
+      2
+    ],
+    [
+      "WALKING",
+      3
+    ],
+    [
+      "WALKING",
+      4
+    ],
+    [
+      "WALKING",
+      5
+    ],
+    [
+      "WALKING",
+      6
+    ],
+    [
+      "WALKING",
+      7
+    ],
+    [
+      "WALKING",
+      8
+    ],
+    [
+      "WALKING",
+      9
+    ],
+    [
+      "WALKING",
+      10
+    ],
+    [
+      "WALKING",
+      11
+    ],
+    [
+      "WALKING",
+      12
+    ],
+    [
+      "WALKING",
+      13
+    ],
+    [
+      "WALKING",
+      14
+    ],
+    [
+      "WALKING",
+      15
+    ],
+    [
+      "WALKING",
+      16
+    ],
+    [
+      "WALKING",
+      17
+    ],
+    [
+      "WALKING",
+      18
+    ],
+    [
+      "WALKING",
+      19
+    ],
+    [
+      "WALKING",
+      20
+    ],
+    [
+      "WALKING",
+      21
+    ],
+    [
+      "WALKING",
+      22
+    ],
+    [
+      "WALKING",
+      23
+    ],
+    [
+      "WALKING",
+      24
+    ],
+    [
+      "WALKING",
+      25
+    ],
+    [
+      "WALKING",
+      26
+    ],
+    [
+      "WALKING",
+      27
+    ],
+    [
+      "WALKING",
+      28
+    ],
+    [
+      "WALKING",
+      29
+    ],
+    [
+      "WALKING",
+      30
+    ],
+    [
+      "WALKING",
+      31
+    ],
+    [
+      "WALKING",
+      32
+    ],
+    [
+      "WALKING",
+      33
+    ],
+    [
+      "WALKING",
+      34
+    ],
+    [
+      "WALKING",
+      35
+    ],
+    [
+      "WALKING",
+      36
+    ],
+    [
+      "WALKING",
+      37
+    ],
+    [
+      "WALKING",
+      38
+    ],
+    [
+      "WALKING",
+      39
+    ],
+    [
+      "WALKING",
+      40
+    ],
+    [
+      "WALKING",
+      41
+    ],
+    [
+      "WALKING",
+      42
+    ],
+    [
+      "WALKING",
+      43
+    ],
+    [
+      "WALKING",
+      44
+    ],
+    [
+      "WALKING",
+      45
+    ],
+    [
+      "WALKING",
+      46
+    ],
+    [
+      "WALKING",
+      47
+    ],
+    [
+      "WALKING",
+      48
+    ],
+    [
+      "WALKING",
+      49
+    ],
+    [
+      "WALKING",
+      50
+    ],
+    [
+      "WALKING",
+      51
+    ],
+    [
+      "WALKING",
+      52
+    ],
+    [
+      "WALKING",
+      53
+    ],
+    [
+      "WALKING",
+      54
+    ],
+    [
+      "WALKING",
+      55
+    ],
+    [
+      "WALKING",
+      56
+    ],
+    [
+      "WALKING",
+      57
+    ],
+    [
+      "WALKING",
+      58
+    ],
+    [
+      "WALKING",
+      59
+    ],
+    [
+      "WALKING",
+      60
+    ],
+    [
+      "WALKING",
+      61
+    ],
+    [
+      "WALKING",
+      62
+    ],
+    [
+      "WALKING",
+      63
+    ],
+    [
+      "WALKING",
+      64
+    ],
+    [
+      "WALKING",
+      65
+    ],
+    [
+      "WALKING",
+      66
+    ],
+    [
+      "WALKING",
+      67
+    ],
+    [
+      "WALKING",
+      68
+    ],
+    [
+      "WALKING",
+      69
+    ],
+    [
+      "WALKING",
+      70
+    ],
+    [
+      "WALKING",
+      71
+    ],
+    [
+      "WALKING",
+      72
+    ],
+    [
+      "WALKING",
+      73
+    ],
+    [
+      "WALKING",
+      74
+    ],
+    [
+      "WALKING",
+      75
+    ],
+    [
+      "WALKING",
+      76
+    ],
+    [
+      "WALKING",
+      77
+    ],
+    [
+      "WALKING",
+      78
+    ],
+    [
+      "WALKING",
+      79
+    ],
+    [
+      "WALKING",
+      80
+    ],
+    [
+      "WALKING",
+      81
+    ],
+    [
+      "WALKING",
+      82
+    ],
+    [
+      "WALKING",
+      83
+    ],
+    [
+      "WALKING",
+      84
+    ],
+    [
+      "WALKING",
+      85
+    ],
+    [
+      "WALKING",
+      86
+    ],
+    [
+      "WALKING",
+      87
+    ],
+    [
+      "WALKING",
+      88
+    ],
+    [
+      "WALKING",
+      89
+    ],
+    [
+      "WALKING",
+      90
+    ],
+    [
+      "WALKING",
+      91
+    ],
+    [
+      "WALKING",
+      92
+    ],
+    [
+      "WALKING",
+      93
+    ],
+    [
+      "WALKING",
+      94
+    ],
+    [
+      "WALKING",
+      95
+    ],
+    [
+      "WALKING",
+      96
+    ],
+    [
+      "WALKING",
+      97
+    ],
+    [
+      "WALKING",
+      98
+    ],
+    [
+      "WALKING",
+      99
+    ],
+    [
+      "WALKING",
+      100
+    ],
+    [
+      "STANDING",
+      1
+    ],
+    [
+      "STANDING",
+      2
+    ],
+    [
+      "STANDING",
+      3
+    ],
+    [
+      "STANDING",
+      4
+    ],
+    [
+      "STANDING",
+      5
+    ],
+    [
+      "STANDING",
+      6
+    ],
+    [
+      "STANDING",
+      7
+    ],
+    [
+      "STANDING",
+      8
+    ],
+    [
+      "STANDING",
+      9
+    ],
+    [
+      "STANDING",
+      10
+    ],
+    [
+      "STANDING",
+      11
+    ],
+    [
+      "STANDING",
+      12
+    ],
+    [
+      "STANDING",
+      13
+    ],
+    [
+      "STANDING",
+      14
+    ],
+    [
+      "STANDING",
+      15
+    ],
+    [
+      "STANDING",
+      16
+    ],
+    [
+      "STANDING",
+      17
+    ],
+    [
+      "STANDING",
+      18
+    ],
+    [
+      "STANDING",
+      19
+    ],
+    [
+      "STANDING",
+      20
+    ],
+    [
+      "STANDING",
+      21
+    ],
+    [
+      "STANDING",
+      22
+    ],
+    [
+      "STANDING",
+      23
+    ],
+    [
+      "STANDING",
+      24
+    ],
+    [
+      "STANDING",
+      25
+    ],
+    [
+      "STANDING",
+      26
+    ],
+    [
+      "STANDING",
+      27
+    ],
+    [
+      "STANDING",
+      28
+    ],
+    [
+      "STANDING",
+      29
+    ],
+    [
+      "STANDING",
+      30
+    ],
+    [
+      "STANDING",
+      31
+    ],
+    [
+      "STANDING",
+      32
+    ],
+    [
+      "STANDING",
+      33
+    ],
+    [
+      "STANDING",
+      34
+    ],
+    [
+      "STANDING",
+      35
+    ],
+    [
+      "STANDING",
+      36
+    ],
+    [
+      "STANDING",
+      37
+    ],
+    [
+      "STANDING",
+      38
+    ],
+    [
+      "STANDING",
+      39
+    ],
+    [
+      "STANDING",
+      40
+    ],
+    [
+      "STANDING",
+      41
+    ],
+    [
+      "STANDING",
+      42
+    ],
+    [
+      "STANDING",
+      43
+    ],
+    [
+      "STANDING",
+      44
+    ],
+    [
+      "STANDING",
+      45
+    ],
+    [
+      "STANDING",
+      46
+    ],
+    [
+      "STANDING",
+      47
+    ],
+    [
+      "STANDING",
+      48
+    ],
+    [
+      "STANDING",
+      49
+    ],
+    [
+      "STANDING",
+      50
+    ],
+    [
+      "STANDING",
+      51
+    ],
+    [
+      "STANDING",
+      52
+    ],
+    [
+      "STANDING",
+      53
+    ],
+    [
+      "STANDING",
+      54
+    ],
+    [
+      "STANDING",
+      55
+    ],
+    [
+      "STANDING",
+      56
+    ],
+    [
+      "STANDING",
+      57
+    ],
+    [
+      "STANDING",
+      58
+    ],
+    [
+      "STANDING",
+      59
+    ],
+    [
+      "STANDING",
+      60
+    ],
+    [
+      "STANDING",
+      61
+    ],
+    [
+      "STANDING",
+      62
+    ],
+    [
+      "STANDING",
+      63
+    ],
+    [
+      "STANDING",
+      64
+    ],
+    [
+      "STANDING",
+      65
+    ],
+    [
+      "STANDING",
+      66
+    ],
+    [
+      "STANDING",
+      67
+    ],
+    [
+      "STANDING",
+      68
+    ],
+    [
+      "STANDING",
+      69
+    ],
+    [
+      "STANDING",
+      70
+    ],
+    [
+      "STANDING",
+      71
+    ],
+    [
+      "STANDING",
+      72
+    ],
+    [
+      "STANDING",
+      73
+    ],
+    [
+      "STANDING",
+      74
+    ],
+    [
+      "STANDING",
+      75
+    ],
+    [
+      "STANDING",
+      76
+    ],
+    [
+      "STANDING",
+      77
+    ],
+    [
+      "STANDING",
+      78
+    ],
+    [
+      "STANDING",
+      79
+    ],
+    [
+      "STANDING",
+      80
+    ],
+    [
+      "STANDING",
+      81
+    ],
+    [
+      "STANDING",
+      82
+    ],
+    [
+      "STANDING",
+      83
+    ],
+    [
+      "STANDING",
+      84
+    ],
+    [
+      "STANDING",
+      85
+    ],
+    [
+      "STANDING",
+      86
+    ],
+    [
+      "STANDING",
+      87
+    ],
+    [
+      "STANDING",
+      88
+    ],
+    [
+      "STANDING",
+      89
+    ],
+    [
+      "STANDING",
+      90
+    ],
+    [
+      "STANDING",
+      91
+    ],
+    [
+      "STANDING",
+      92
+    ],
+    [
+      "STANDING",
+      93
+    ],
+    [
+      "STANDING",
+      94
+    ],
+    [
+      "STANDING",
+      95
+    ],
+    [
+      "STANDING",
+      96
+    ],
+    [
+      "STANDING",
+      97
+    ],
+    [
+      "STANDING",
+      98
+    ],
+    [
+      "STANDING",
+      99
+    ],
+    [
+      "STANDING",
+      100
+    ]
+  ],
+  "model": "mistral7b",
+  "model_cfg": "configs/models/mistral7b.yaml",
+  "n_jobs": 1000,
+  "n_records": 1000,
+  "results_sha256": "18a1d8808fc4baa730d4fdbd1886bedadaf4cf2ceb68a86ee3b7069a2099b7f8",
+  "run_type": "confirmatory",
+  "sessions": [
+    {
+      "arms": {
+        "conflict_seq_rand": {
+          "n_jobs": 200,
+          "wall_s": 78.20761045906693
+        },
+        "conflict_stats_rand": {
+          "n_jobs": 200,
+          "wall_s": 112.59112728573382
+        },
+        "gtfirst_full": {
+          "n_jobs": 200,
+          "wall_s": 339.5204191291705
+        },
+        "randorder_full": {
+          "n_jobs": 200,
+          "wall_s": 306.04433797486126
+        },
+        "seq_stats_rand": {
+          "n_jobs": 200,
+          "wall_s": 110.6631825035438
+        }
+      },
+      "ended_at": "2026-11-03T23:37:46+00:00",
+      "engine_meta": {
+        "disable_log_stats": false,
+        "dtype": "bfloat16",
+        "gpu_memory_utilization": 0.28,
+        "gpu_name": "NVIDIA A100-SXM4-80GB",
+        "hf_id": "mistralai/Mistral-7B-Instruct-v0.3",
+        "latency_source": "vllm RequestStateStats: last_token_ts - queued_ts (engine-core monotonic)",
+        "model_config": {
+          "dtype": "bfloat16",
+          "hf_id": "mistralai/Mistral-7B-Instruct-v0.3",
+          "max_new_tokens": 1024,
+          "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+          "temperature": 0.0
+        },
+        "python": "3.12.3",
+        "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+        "torch": "2.14.0+cu130",
+        "transformers": "5.20.2",
+        "vllm": "0.33.0"
+      },
+      "gen_wall_s": 947.0266773523763,
+      "load_s": 122.5754239950329,
+      "n_todo": 1000,
+      "started_at": "2026-11-03T23:19:50+00:00"
+    }
+  ],
+  "started_at": "2026-11-03T23:19:50+00:00",
+  "status": "complete",
+  "task": "har2",
+  "task_cfg": "configs/tasks/har2.yaml"
+}
