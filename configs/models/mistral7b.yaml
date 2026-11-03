@@ -1,0 +1,5 @@
+hf_id: mistralai/Mistral-7B-Instruct-v0.3
+revision: PIN_ME
+dtype: bfloat16
+max_new_tokens: 1024
+temperature: 0.0

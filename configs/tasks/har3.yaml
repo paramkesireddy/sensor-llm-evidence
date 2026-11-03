@@ -1,0 +1,3 @@
+dataset: hapt
+classes: [LAYING, WALKING_UPSTAIRS, LIE_TO_SIT]
+n_per_class: 58
