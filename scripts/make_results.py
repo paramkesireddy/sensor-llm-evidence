@@ -242,7 +242,8 @@ def _render_har2(res: dict[str, Any]) -> list[str]:
                "(that file is kept as written). P4/P6 are threshold / scale checks."), "",
               "| family | source run | Holm input | p | p (Holm) |", "|---|---|---|---|---|"]
         for k, h in H["families"].items():
-            L.append(f"| {k} | {h['run']} | {h['kind']} | {h['p']:.4f} | {h['p_holm']:.4f} |")
+            kind = h["kind"].replace("|", "\\|")
+            L.append(f"| {k} | {h['run']} | {kind} | {h['p']:.4f} | {h['p_holm']:.4f} |")
     return L
 
 

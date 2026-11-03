@@ -13,6 +13,6 @@ __pycache__/
 *.ipynb_checkpoints
 
 # calibration: parser output and filled human answers stay out of git
-/calibration/parser_labels.jsonl
+/calibration/parser_labels*.jsonl
 /calibration/answers_*.txt
-!/calibration/answers_TEMPLATE.txt
+!/calibration/answers_TEMPLATE*.txt

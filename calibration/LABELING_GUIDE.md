@@ -5,19 +5,24 @@ You label what each reply ANSWERS; your labels are compared with each other (Coh
 kappa) and with the parser. You are not judging whether the model is right.
 
 ## Materials
-- `calibration/worksheet.md`: 50 replies, numbered 001–050, each with an opaque ID and the
-  full reply text. Nothing else is shown, on purpose.
-- `calibration/answers_TEMPLATE.txt`: copy it to `answers_<your initials>.txt` and fill one
-  label per line, e.g. `017: LAYING`.
+- `calibration/worksheet_60.md`: 60 replies, numbered 001–060, each with an opaque ID and
+  the full reply text. Nothing else is shown, on purpose. (`worksheet.md`, the earlier
+  50-reply set, is superseded; do not label it. See `SUPERSEDED.md`.)
+- `calibration/answers_TEMPLATE_60.txt`: copy it to `answers_60_<your initials>.txt` and
+  fill one label per line, e.g. `017: LAYING`.
 
-The candidate activities in every item are: `LAYING`, `WALKING_UPSTAIRS`, `LIE_TO_SIT`.
+Each item's ANSWER line lists its own options. Items come from two tasks:
+- 3-class items: `LAYING`, `WALKING_UPSTAIRS`, `LIE_TO_SIT` (or `ABSTAIN`);
+- 2-class items: `WALKING`, `STANDING` (or `ABSTAIN`).
+Use only the options listed for that item.
 
 ## Decision rule
 Label the model's **FINAL committed answer as a human reads the text**:
 
 1. **Final committed answer.** Choose the one activity the reply ultimately commits to.
    Paraphrases count as that label ("lying down" = LAYING; "walking up the stairs" =
-   WALKING_UPSTAIRS; "going from lying to sitting" = LIE_TO_SIT). Mentions of options the
+   WALKING_UPSTAIRS; "going from lying to sitting" = LIE_TO_SIT; "standing still" =
+   STANDING; "the subject is walking" = WALKING). Mentions of options the
    reply rejects ("walking upstairs is less likely") are not answers.
 2. **Hedging / no commitment → `ABSTAIN`.** If the reply hedges between options (e.g.
    "either LAYING or LIE_TO_SIT"), or never commits to one, label `ABSTAIN`.
@@ -27,17 +32,18 @@ Label the model's **FINAL committed answer as a human reads the text**:
 4. **Judge only the text.** Never consider whether the answer is plausible given the
    sensor data, and do not try to work out the true activity.
 
-Allowed labels, exactly: `LAYING`, `WALKING_UPSTAIRS`, `LIE_TO_SIT`, `ABSTAIN`.
+Allowed labels, exactly: the options on that item's ANSWER line.
 
 ## Independence
 - Label alone; do not discuss items with the other labeler until both files are handed in.
-- Do not open `calibration/sample_50.jsonl`, `calibration/parser_labels.jsonl`, `runs/`,
+- Do not open `calibration/sample_*.jsonl`, `calibration/parser_labels*.jsonl`, `runs/`,
   or run any code on the replies; they reveal job keys and parser output.
 - Do not change a label after seeing anyone else's labels. Hand in your file as is.
 - An optional free-text note may follow the label on the same line after ` # `.
 
 ## After both files are in
-`uv run python scripts/calibration_kappa.py answers_A.txt answers_B.txt` (run by the
-analyst). It refuses to compute anything until both files have all 50 valid labels, then
+`uv run python scripts/calibration_kappa.py --n 60 calibration/answers_60_A.txt
+calibration/answers_60_B.txt` (run by the analyst). It refuses to compute anything until
+both files have all 60 labels, each valid for its item, then
 reports human–human Cohen's kappa and each labeler's agreement with the parser.
 Filled answer files are kept out of git (`.gitignore`).

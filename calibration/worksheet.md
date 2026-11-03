@@ -1,3 +1,5 @@
+> **SUPERSEDED — do not label. Use `worksheet_60.md` (see `SUPERSEDED.md`).**
+
 # Parser-calibration worksheet
 
 Read `calibration/LABELING_GUIDE.md` first. Label each reply independently; write your answers in your own copy of `answers_TEMPLATE.txt`.
