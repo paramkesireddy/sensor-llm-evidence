@@ -42,10 +42,16 @@ import numpy as np
 import yaml
 
 from sensorllm.data.hapt import LABEL2ID, Segment, load_hapt
-from sensorllm.demos import demos_theirs
+from sensorllm.demos import demos_heldout_rand, demos_shuffled, demos_theirs, donor_seg
 from sensorllm.parsing import parse
-from sensorllm.prompts.render import render
-from sensorllm.prompts.surgery import ablate
+from sensorllm.prompts.render import render, render2
+from sensorllm.prompts.surgery import (
+    ablate,
+    consistent_swap,
+    swap_option_order,
+    swap_test_seq,
+    swap_test_stats,
+)
 
 RUN_TYPES = ("instrument_validation", "confirmatory")
 PREREG_TAG = "v0-prereg"
@@ -68,24 +74,116 @@ class Job:
 
 ArmFn = Callable[[Data, str, int, Sequence[str], np.random.Generator], tuple[str, dict[str, Any]]]
 
+# Arm registry, keyed by number of candidate classes (har3 -> 3, har2 -> 2).
+#
+# Stored ``correct`` is ALWAYS ``pred == gt`` (gt = the test item's true class). For donor
+# and shuffle arms (conflict_*, consistent_swap, demos_only_shuffled, 2-cls conflict_*_rand)
+# the pre-registered P-metrics (e.g. "follows stats" = pred == meta.stats_class; P2 ceiling
+# target = meta.donor_class; label-following under shuffled demos via meta.label_map) are
+# computed from ``meta`` at analysis time, NOT from ``correct``.
+#
+# Every arm receives the per-job rng ``default_rng(zlib.crc32(f"{arm}|{gt}|{i}"))``;
+# deterministic arms ignore it.
 
-def _base(data: Data, gt: str, i: int, cands: Sequence[str]) -> str:
-    return render(data[LABEL2ID[gt]][i], gt, demos_theirs(data, gt, i, cands), cands=cands)
+ABL_DEMOS_ONLY = {"role": False, "cot": False}
+ABL_SEQ_STATS = {"role": False, "demos": False, "cot": False}
 
 
-def _ablated(**flags: bool) -> ArmFn:
-    def fn(data, gt, i, cands, rng):  # rng reserved for stochastic arms
-        return ablate(_base(data, gt, i, cands), **flags), {}
+def _seg(data: Data, cls: str, i: int) -> Segment:
+    return data[LABEL2ID[cls]][i]
+
+
+def _src(seg: Segment) -> dict[str, int]:
+    return {"exp": seg.exp, "user": seg.user}
+
+
+def _render3(data: Data, gt: str, i: int, cands: Sequence[str], demos=None) -> str:
+    demos = demos_theirs(data, gt, i, cands) if demos is None else demos
+    return render(_seg(data, gt, i), gt, demos, cands=cands)
+
+
+def _render2(data: Data, gt: str, i: int, cands: Sequence[str]) -> str:
+    return render2(_seg(data, gt, i), gt, demos_theirs(data, gt, i, cands), cands)
+
+
+def _ablated(render_fn, **flags: bool) -> ArmFn:
+    def fn(data, gt, i, cands, rng):  # deterministic: rng unused
+        return ablate(render_fn(data, gt, i, cands), **flags), {}
 
     return fn
 
 
-ARMS: dict[str, ArmFn] = {
-    "their_full": _ablated(),
-    "demos_only": _ablated(role=False, cot=False),
-    "seq_stats": _ablated(role=False, demos=False, cot=False),
-    "stats_only": _ablated(role=False, demos=False, cot=False, seq=False),
+def _their_full_perm(data, gt, i, cands, rng):
+    perm = [str(c) for c in rng.permutation(list(cands))]
+    return _render3(data, gt, i, perm), {"perm": perm}
+
+
+def _demos_only_heldout(data, gt, i, cands, rng):
+    demos = demos_heldout_rand(data, gt, _seg(data, gt, i), rng, cands)
+    meta = {"demo_src": {c: _src(s) for c, s in demos.items()}}
+    return ablate(_render3(data, gt, i, cands, demos), **ABL_DEMOS_ONLY), meta
+
+
+def _demos_only_shuffled(data, gt, i, cands, rng):
+    demos, label_map = demos_shuffled(data, gt, i, rng, cands)
+    return ablate(_render3(data, gt, i, cands, demos), **ABL_DEMOS_ONLY), {"label_map": label_map}
+
+
+def _donor_arm(swap, key: str, render_fn, order: bool) -> ArmFn:
+    """seq_stats frame + test-block swap from ``donor_seg``; optional seeded 2-cls order."""
+
+    def fn(data, gt, i, cands, rng):
+        donor_cls, donor = donor_seg(data, gt, _seg(data, gt, i), cands)
+        p = swap(ablate(render_fn(data, gt, i, cands), **ABL_SEQ_STATS), donor)
+        meta: dict[str, Any] = {key: donor_cls, "donor_src": _src(donor)}
+        if order:
+            p, meta["order"] = _seeded_order(p, gt, cands, rng)
+        return p, meta
+
+    return fn
+
+
+def _seeded_order(p: str, gt: str, cands: Sequence[str], rng) -> tuple[str, list[str]]:
+    """2-cls: 50/50 GT-first vs GT-second option order (``rng.random() < 0.5`` -> GT first)."""
+    (other,) = [c for c in cands if c != gt]
+    order = [gt, other] if rng.random() < 0.5 else [other, gt]
+    return swap_option_order(p, order), order
+
+
+def _randorder(render_fn, **flags: bool) -> ArmFn:
+    def fn(data, gt, i, cands, rng):
+        p = ablate(render_fn(data, gt, i, cands), **flags)
+        p, order = _seeded_order(p, gt, cands, rng)
+        return p, {"order": order}
+
+    return fn
+
+
+ARMS3: dict[str, ArmFn] = {
+    "their_full": _ablated(_render3),
+    "their_full_perm": _their_full_perm,
+    "demos_only": _ablated(_render3, **ABL_DEMOS_ONLY),
+    "demos_only_heldout": _demos_only_heldout,
+    "demos_only_shuffled": _demos_only_shuffled,
+    "seq_stats": _ablated(_render3, **ABL_SEQ_STATS),
+    "stats_only": _ablated(_render3, **ABL_SEQ_STATS, seq=False),
+    "seq_only": _ablated(_render3, **ABL_SEQ_STATS, feats=False),
+    "conflict_stats": _donor_arm(swap_test_stats, "stats_class", _render3, order=False),
+    "conflict_seq": _donor_arm(swap_test_seq, "seq_class", _render3, order=False),
+    "consistent_swap": _donor_arm(consistent_swap, "donor_class", _render3, order=False),
 }
+
+ARMS2: dict[str, ArmFn] = {
+    "gtfirst_full": _ablated(_render2),
+    "randorder_full": _randorder(_render2),
+    "seq_stats_rand": _randorder(_render2, **ABL_SEQ_STATS),
+    "conflict_stats_rand": _donor_arm(swap_test_stats, "stats_class", _render2, order=True),
+    "conflict_seq_rand": _donor_arm(swap_test_seq, "seq_class", _render2, order=True),
+}
+
+REGISTRY: dict[int, dict[str, ArmFn]] = {3: ARMS3, 2: ARMS2}
+ARMS: dict[str, ArmFn] = {**ARMS3, **ARMS2}
+assert len(ARMS) == len(ARMS3) + len(ARMS2), "arm names must be unique across tasks"
 
 
 def job_seed(arm: str, gt: str, i: int) -> int:
@@ -191,9 +289,6 @@ def run(
     """Run every (arm, item) job not already recorded; return the run directory."""
     model_cfg, task_cfg = Path(model_cfg), Path(task_cfg)
     check_run_type(run_type)
-    unknown = [a for a in arms if a not in ARMS]
-    if unknown:
-        raise ValueError(f"unknown arms {unknown}; registry: {sorted(ARMS)}")
     sha, dirty = git_state()
     if dirty:
         raise RuntimeError("git tree is dirty (data/ and runs/ excepted); commit before running")
@@ -201,6 +296,11 @@ def run(
     task = yaml.safe_load(task_cfg.read_text())
     cands = list(task["classes"])
     cap = int(task["n_per_class"])
+    registry = REGISTRY.get(len(cands), {})
+    unknown = [a for a in arms if a not in registry]
+    if unknown:
+        raise ValueError(f"arms {unknown} not defined for {len(cands)}-class task; "
+                         f"available: {sorted(registry)}")
     for gt, i in items:
         if gt not in cands or not 1 <= i <= cap:
             raise ValueError(f"item {(gt, i)} outside task {task_cfg.stem} (classes {cands}, i in 1..{cap})")

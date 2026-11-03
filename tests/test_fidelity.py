@@ -11,7 +11,15 @@ from pathlib import Path
 import pytest
 
 from sensorllm.data.hapt import load_hapt
-from sensorllm.prompts.render import VENDOR_DIR, demos_theirs, render, render_reference
+from sensorllm.prompts.render import (
+    CANDS2,
+    VENDOR_DIR,
+    demos_theirs,
+    render,
+    render2,
+    render_reference,
+)
+from sensorllm.prompts.surgery import stats_lines
 
 # --- ORACLES (pilot; CLAUDE.md rule 3) -----------------------------------------------------
 P_REF_LEN = 10411
@@ -86,3 +94,30 @@ def test_vendored_sha256(rel):
     assert rel in recorded
     actual = hashlib.sha256((VENDOR_DIR / rel).read_bytes()).hexdigest()
     assert actual == recorded[rel]
+
+
+# ---- 2-cls (template cls_num=2 path) ---------------------------------------------------------
+
+WALKING = 1
+
+
+@pytest.fixture(scope="module")
+def p2(data):
+    return render2(data[WALKING][1], "WALKING", demos_theirs(data, "WALKING", 1, CANDS2), CANDS2)
+
+
+def test_render2_byte_identical_to_reference(data, p2):
+    assert p2 == render_reference(data, "WALKING", 1, cands=CANDS2)
+
+
+def test_render2_gt_first_options(p2):
+    # audited GT-first property: every option list is [gt, contract]
+    assert p2.count("[WALKING, STANDING]") == 4
+    assert "[STANDING, WALKING]" not in p2
+
+
+def test_render2_example1_is_gt_demo(data, p2):
+    ex1 = p2[p2.index("EXAMPLE1:") : p2.index("EXAMPLE2:")]
+    stats = re.findall(r"^[XYZ]-axis-mean=.*$", ex1, flags=re.MULTILINE)
+    assert stats == stats_lines(data[WALKING][2])
+    assert "True ANSWER: WALKING" in ex1

@@ -41,12 +41,15 @@ from sensorllm.data.hapt import LABEL2ID, Segment
 from sensorllm.demos import CANDS3, demos_theirs
 
 __all__ = [
-    "CANDS3", "QUERY3", "VENDOR_DIR", "demos_theirs", "render", "render_reference", "to_arrays",
+    "CANDS2", "CANDS3", "QUERY3", "VENDOR_DIR", "demos_theirs", "render", "render2",
+    "render_reference", "to_arrays",
     "vendored_generate_prompt",
 ]
 
 VENDOR_DIR = Path(__file__).resolve().parents[3] / "third_party" / "iot_agent"
 _CONSTANTS_MARKER = "EMBEDDER_MODEL = "
+
+CANDS2: list[str] = ["WALKING", "STANDING"]
 
 QUERY3 = (
     "Based on the given data, choose the activity that the subject is most likely to be "
@@ -99,10 +102,15 @@ def _render_jinja(template: str, kb_docs: Sequence[str], query: str) -> str:
 
 
 def _call_template(data_dict: Mapping[int, Any], gt: str, i: int, cands: Sequence[str]) -> str:
+    """Call the vendored template. 2 candidates -> its cls_num=2 path (contract_ans = the
+    non-gt candidate; option string ``[gt, contract]``); 3+ -> its multi-class path."""
     gp = vendored_generate_prompt()
     args = SimpleNamespace(task_type="imu_HAR", cls_num=len(cands))
+    contract = None
+    if len(cands) == 2:
+        (contract,) = [c for c in cands if c != gt]
     template, _ = gp.gen_prompt_template_with_rag_imu(
-        args, LABEL2ID, data_dict, gt, None, i, list(cands)
+        args, LABEL2ID, data_dict, gt, contract, i, list(cands)
     )
     return template
 
@@ -114,7 +122,9 @@ def render_reference(
     cands: Sequence[str] = CANDS3,
     kb_docs: Sequence[str] = (),
 ) -> str:
-    """Baseline prompt for test item ``data[gt][i]`` using their full data_dict."""
+    """Baseline prompt for test item ``data[gt][i]`` using their full data_dict.
+
+    Works for 3+ candidates and for 2 (the template's cls_num=2 path)."""
     data_dict: dict[int, dict[str, list[list[np.ndarray]]]] = {}
     for cid, segs in data.items():
         arrs = [to_arrays(s) for s in segs]
@@ -149,3 +159,38 @@ def render(
         if c != gt:
             put(c, 0, demos[c])
     return _render_jinja(_call_template(data_dict, gt, 1, cands), kb_docs, QUERY3)
+
+
+def render2(
+    test_seg: Segment,
+    gt: str,
+    demos: Mapping[str, Segment],
+    cands2: Sequence[str] = CANDS2,
+    kb_docs: Sequence[str] = (),
+) -> str:
+    """Controlled-slot 2-cls prompt via the template's own cls_num=2 path, verbatim.
+
+    That path always prints the option string ``[gt, contract]`` (GT first) and always puts
+    the GT demo in EXAMPLE1 and the contrast demo in EXAMPLE2 — the audited GT-first
+    property; we do not alter it here (see ``surgery.swap_option_order`` for the
+    randomized-order arms). Slot layout: gt -> [_, test_seg, demos[gt]]; contract ->
+    [demos[contract]]; template called with i=1. With ``demos_theirs`` this reproduces
+    ``render_reference(..., cands=cands2)`` byte-for-byte (tests/test_fidelity.py).
+    """
+    if len(cands2) != 2 or gt not in cands2:
+        raise ValueError(f"render2 needs 2 candidates including gt; got {cands2}, gt={gt}")
+    (contract,) = [c for c in cands2 if c != gt]
+    data_dict: dict[int, dict[str, list[Any]]] = {
+        LABEL2ID[gt]: {"total_acc": [None] * 3, "body_gyro": [None] * 3},
+        LABEL2ID[contract]: {"total_acc": [None], "body_gyro": [None]},
+    }
+
+    def put(cls: str, slot: int, seg: Segment) -> None:
+        acc, gyr = to_arrays(seg)
+        data_dict[LABEL2ID[cls]]["total_acc"][slot] = acc
+        data_dict[LABEL2ID[cls]]["body_gyro"][slot] = gyr
+
+    put(gt, 1, test_seg)
+    put(gt, 2, demos[gt])
+    put(contract, 0, demos[contract])
+    return _render_jinja(_call_template(data_dict, gt, 1, cands2), kb_docs, QUERY3)

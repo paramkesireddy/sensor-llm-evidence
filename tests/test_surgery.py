@@ -16,8 +16,10 @@ from sensorllm.prompts.render import render
 from sensorllm.prompts.surgery import (
     MARKER,
     ablate,
+    consistent_swap,
     seq_lines,
     stats_lines,
+    swap_option_order,
     swap_test_seq,
     swap_test_stats,
 )
@@ -163,3 +165,85 @@ def test_demos_shuffled_hits_both_derangements(data):
         for s in range(20)
     }
     assert len(maps) == 2
+
+
+# ---- consistent swap -----------------------------------------------------------------------
+
+def test_consistent_swap(p, donor):
+    q = consistent_swap(p, donor)
+    head_p, _ = _blocks(p)
+    head_q, tail_q = _blocks(q)
+    assert head_q == head_p  # every demo block byte-identical
+    assert STATS_RE.findall(tail_q) == stats_lines(donor)
+    assert SEQ_RE.findall(tail_q) == seq_lines(donor)
+
+
+# ---- option-order swap ---------------------------------------------------------------------
+
+PERM3 = ["LIE_TO_SIT", "LAYING", "WALKING_UPSTAIRS"]
+
+
+def _changed_lines(a, b):
+    la, lb = a.split("\n"), b.split("\n")
+    assert len(la) == len(lb)
+    return [k for k, (x, y) in enumerate(zip(la, lb, strict=True)) if x != y]
+
+
+def test_swap_option_order_rewrites_exactly_two_lines(p):
+    q = swap_option_order(p, PERM3)
+    lines_p, lines_q = p.split("\n"), q.split("\n")
+    changed = _changed_lines(p, q)
+    assert len(changed) == 2
+    obj = lines_p.index("Objective:") + 1
+    assert changed[0] == obj
+    assert lines_q[obj].endswith("['" + ", ".join(PERM3) + "']")  # 3-cls quirk preserved
+    assert lines_p[obj].replace("LAYING, WALKING_UPSTAIRS, LIE_TO_SIT", ", ".join(PERM3)) == (
+        lines_q[obj]
+    )
+    assert changed[1] > p[: p.index(MARKER)].count("\n")  # second rewrite is in the test block
+    assert lines_q[changed[1]] == "[" + ", ".join(PERM3) + "]"
+    # example blocks keep the template's option lists and order
+    assert _blocks(q)[0].split("Objective:")[1].split("\n", 2)[2] == (
+        _blocks(p)[0].split("Objective:")[1].split("\n", 2)[2]
+    )
+
+
+@pytest.mark.parametrize("kw", [{"role": False, "cot": False}, {"role": False, "demos": False, "cot": False}])
+def test_swap_option_order_after_ablation(p, kw):
+    a = ablate(p, **kw)
+    assert len(_changed_lines(a, swap_option_order(a, PERM3))) == 2
+
+
+def test_swap_option_order_rejects_non_permutation(p):
+    with pytest.raises(ValueError):
+        swap_option_order(p, ["LAYING", "WALKING_UPSTAIRS", "SITTING"])
+
+
+# ---- candidate-order permutation arm -------------------------------------------------------
+
+def _perm_jobs(data):
+    from sensorllm.runner import build_jobs
+
+    cands = ["LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT"]
+    items = [(g, i) for g in cands for i in (1, 2, 3)]
+    return build_jobs(data, ["their_full_perm"], items, cands)
+
+
+def test_perm_arm_follows_recorded_permutation(data):
+    jobs = _perm_jobs(data)
+    seen = set()
+    for j in jobs:
+        perm = j.meta["perm"]
+        assert sorted(perm) == sorted(["LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT"])
+        seen.add(tuple(perm))
+        opt = ", ".join(perm)
+        assert j.prompt.count(f"['{opt}']") == 1  # Objective line, quirk preserved
+        assert j.prompt.count(f"[{opt}]") == 4  # 3 example QUESTIONs + final QUESTION
+        # examples follow candidate order (the 3-cls invariant), here the permuted order
+        pos = [j.prompt.index(f"True ANSWER: {lab}") for lab in perm]
+        assert pos == sorted(pos)
+        # GT demo is still the baseline's seg[i+1] of gt, whatever its position
+        ex = _blocks(j.prompt)[0].split("EXAMPLE")[1 + perm.index(j.gt)]
+        gt_demo = data[{"LAYING": 6, "WALKING_UPSTAIRS": 2, "LIE_TO_SIT": 10}[j.gt]][j.i + 1]
+        assert STATS_RE.findall(ex) == stats_lines(gt_demo)
+    assert len(seen) > 1  # permutation actually varies across items

@@ -9,6 +9,11 @@ No improvements without calibration evidence and an audit/DEVIATIONS.md row.
 - ``swap_test_stats`` / ``swap_test_seq``: replace the TEST block's summary-statistic
   lines / raw-sequence lines with those of a donor segment; demonstration blocks
   (everything before ``MARKER``) are untouched.
+
+Added for the confirmatory registry (new, not pilot ports; same string-surgery style):
+
+- ``consistent_swap``: both stats and sequence of the test block from one donor.
+- ``swap_option_order``: reorder the Objective and final-QUESTION option lists only.
 """
 
 from __future__ import annotations
@@ -120,3 +125,55 @@ def swap_test_seq(p: str, donor: Segment) -> str:
     """Replace the test block's 6 raw-sequence lines with ``donor``'s; demos untouched."""
     head, tail = _split(p)
     return head + MARKER + _replace_six(tail, _SEQ_LINE_RE, seq_lines(donor))
+
+
+def consistent_swap(p: str, donor: Segment) -> str:
+    """Replace BOTH the test block's stats and raw-sequence lines with ``donor``'s.
+
+    ``swap_test_stats`` then ``swap_test_seq`` with the same donor: the test block is
+    entirely the donor's (a consistent item of the donor class), demos untouched. P2 ceiling
+    arm: the target label is the donor's class.
+    """
+    return swap_test_seq(swap_test_stats(p, donor), donor)
+
+
+# An option list: "[A, B]" or the 3-cls template's "['A, B, C']" quirk (quote kept as found).
+_OPTLIST_RE = re.compile(r"\[('?)([A-Z_]+(?:, [A-Z_]+)+)\1\]")
+
+
+def _rewrite_one(segment: str, ordered: list[str], where: str) -> str:
+    matches = list(_OPTLIST_RE.finditer(segment))
+    if len(matches) != 1:
+        raise ValueError(f"{where}: expected exactly 1 option list, found {len(matches)}")
+    m = matches[0]
+    shown = m.group(2).split(", ")
+    if sorted(shown) != sorted(ordered):
+        raise ValueError(f"{where}: option list {shown} is not a permutation of {ordered}")
+    q = m.group(1)
+    return segment[: m.start()] + f"[{q}{', '.join(ordered)}{q}]" + segment[m.end() :]
+
+
+def swap_option_order(p: str, ordered_cands: list[str] | tuple[str, ...]) -> str:
+    """Show ``ordered_cands`` in the Objective option list and the final QUESTION option list.
+
+    Exactly two rewrites, each asserted: the option list on the line after ``Objective:``,
+    and the option list in the final ``QUESTION:`` span (after ``MARKER``, up to
+    ``Reasoning:``/``ANSWER:``). Each keeps its own surrounding bytes, including the 3-cls
+    ``['A, B, C']`` quirk. Everything else is byte-identical — in particular example blocks
+    are NOT reordered and the option lists inside example QUESTIONs keep the template's
+    order. This isolates OPTION position; example order is a separate, logged factor.
+    """
+    ordered = list(ordered_cands)
+    # 1) Objective line.
+    k = p.index("Objective:\n") + len("Objective:\n")
+    end = p.index("\n", k)
+    p = p[:k] + _rewrite_one(p[k:end], ordered, "Objective option line") + p[end:]
+    # 2) Final QUESTION span.
+    head, tail = _split(p)
+    q0 = tail.rindex("QUESTION:")
+    stops = [j for j in (tail.find("Reasoning:", q0), tail.find("ANSWER:", q0)) if j != -1]
+    if not stops:
+        raise ValueError("final QUESTION span has no Reasoning:/ANSWER: terminator")
+    q1 = min(stops)
+    tail = tail[:q0] + _rewrite_one(tail[q0:q1], ordered, "final QUESTION") + tail[q1:]
+    return head + MARKER + tail

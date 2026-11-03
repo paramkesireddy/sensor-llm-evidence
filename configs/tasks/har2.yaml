@@ -1,3 +1,3 @@
 dataset: hapt
 classes: [WALKING, STANDING]
-n_per_class: TBD
+n_per_class: 100
