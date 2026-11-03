@@ -12,9 +12,15 @@ tag ``v0-prereg`` exists and is an ancestor of HEAD.
 Resume: ``run(..., resume=run_dir)`` reuses that directory, verifies that git SHA and config
 hashes match its MANIFEST, and skips every (arm, gt, i) already in results.jsonl.
 
-``latency_s``: arms run as one vLLM batch each, so per-request latency is not observable;
-``latency_s`` is the arm's batch wall time divided by its job count (amortized), and
-``arm_batch_wall_s`` records the batch wall time itself.
+Status lifecycle (MANIFEST ``status``): ``loading`` (written before data/model load, with
+everything knowable up front) -> ``running`` (engine_meta added) -> ``complete`` (all planned
+jobs recorded; ended_at, accuracy_by_arm, results_sha256). Any exception sets ``aborted`` +
+``error_type`` (best effort) and re-raises. ``partial``: finished, but fewer records than planned.
+
+``latency_s``: arms still run as one vLLM batch each. ``latency_s`` is the per-request
+latency measured by vLLM (see ``sensorllm.engine.request_latency_s``) when the engine
+exposes it, else ``null`` — never batch wall time divided by job count. ``arm_batch_wall_s``
+is always recorded.
 """
 
 from __future__ import annotations
@@ -222,16 +228,9 @@ def run(
     if n_todo == 0:
         return run_dir
 
-    data = load_hapt(Path(data_root or os.environ.get("SENSORLLM_DATA", REPO_ROOT / "data")) / "hapt")
-
-    if engine_factory is None:
-        from sensorllm.engine import load_engine as engine_factory  # lazy: vLLM import
-    t0 = time.perf_counter()
-    engine = engine_factory(model_cfg, gpu_mem_util)
-    load_s = time.perf_counter() - t0
-    print(f"engine loaded in {load_s:.1f}s", flush=True)
-
-    session = {"started_at": _now(), "load_s": load_s, "n_todo": n_todo, "arms": {}}
+    # Manifest goes to disk before anything that can fail (data load, model load), so a
+    # crash never leaves an orphan run dir: at worst a manifest with status "loading".
+    session: dict[str, Any] = {"started_at": _now(), "n_todo": n_todo, "arms": {}}
     if manifest is None:
         manifest = {
             "run_type": run_type,
@@ -245,15 +244,62 @@ def run(
             "task": task_name,
             "arms": list(arms),
             "items": [list(it) for it in items],
-            "engine_meta": engine.engine_meta(),
+            "n_jobs": len(arms) * len(items),
             "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
             "hostname": socket.gethostname(),
             "hf_home": os.environ.get("HF_HOME"),
             "started_at": session["started_at"],
             "sessions": [],
         }
+    manifest["status"] = "loading"
     manifest["sessions"].append(session)
-    _write_json(run_dir / "MANIFEST.json", manifest)
+    manifest_path = run_dir / "MANIFEST.json"
+    _write_json(manifest_path, manifest)
+
+    try:
+        _execute(manifest, manifest_path, session, results_path, todo_items, arms, cands,
+                 model_cfg, model_name, task_name, data_root, engine_factory, gpu_mem_util)
+    except BaseException as e:
+        try:  # best effort: never mask the original error
+            session["ended_at"] = _now()
+            manifest.update(status="aborted", aborted_at=session["ended_at"],
+                            error_type=type(e).__name__)
+            _write_json(manifest_path, manifest)
+        except Exception:  # noqa: BLE001, S110
+            pass
+        raise
+    return run_dir
+
+
+def _execute(
+    manifest: dict[str, Any],
+    manifest_path: Path,
+    session: dict[str, Any],
+    results_path: Path,
+    todo_items: Mapping[str, Sequence[Item]],
+    arms: Sequence[str],
+    cands: Sequence[str],
+    model_cfg: Path,
+    model_name: str,
+    task_name: str,
+    data_root: Path | None,
+    engine_factory: Callable[..., EngineLike] | None,
+    gpu_mem_util: float | None,
+) -> None:
+    data = load_hapt(Path(data_root or os.environ.get("SENSORLLM_DATA", REPO_ROOT / "data")) / "hapt")
+
+    if engine_factory is None:
+        from sensorllm.engine import load_engine as engine_factory  # lazy: vLLM import
+    t0 = time.perf_counter()
+    engine = engine_factory(model_cfg, gpu_mem_util)
+    session["load_s"] = time.perf_counter() - t0
+    print(f"engine loaded in {session['load_s']:.1f}s", flush=True)
+
+    meta = engine.engine_meta()
+    manifest.setdefault("engine_meta", meta)
+    session["engine_meta"] = meta
+    manifest["status"] = "running"
+    _write_json(manifest_path, manifest)
 
     for arm in arms:
         its = todo_items[arm]
@@ -261,10 +307,13 @@ def run(
             continue
         jobs = build_jobs(data, [arm], its, cands)
         t1 = time.perf_counter()
-        replies = engine.generate([j.prompt for j in jobs])
+        if hasattr(engine, "generate_timed"):
+            outs = engine.generate_timed([j.prompt for j in jobs])
+        else:
+            outs = [(r, None) for r in engine.generate([j.prompt for j in jobs])]
         wall = time.perf_counter() - t1
         with results_path.open("a") as f:
-            for j, reply in zip(jobs, replies, strict=True):
+            for j, (reply, latency) in zip(jobs, outs, strict=True):
                 pred, err = None, None
                 try:
                     pred = parse(reply, cands)
@@ -276,7 +325,7 @@ def run(
                     "prompt_sha256": hashlib.sha256(j.prompt.encode()).hexdigest(),
                     "reply": reply, "pred": pred, "correct": pred == j.gt,
                     "abstain": pred is None, "parse_error": err,
-                    "latency_s": wall / len(jobs), "arm_batch_wall_s": wall,
+                    "latency_s": latency, "arm_batch_wall_s": wall,
                 }
                 f.write(json.dumps(rec) + "\n")
             f.flush()
@@ -288,10 +337,10 @@ def run(
     session["ended_at"] = _now()
     session["gen_wall_s"] = sum(a["wall_s"] for a in session["arms"].values())
     manifest.update(
+        status="complete" if len(records) == manifest["n_jobs"] else "partial",
         ended_at=session["ended_at"],
-        n_jobs=len(records),
+        n_records=len(records),
         accuracy_by_arm=accuracy_by_arm(records),
         results_sha256=sha256_file(results_path),
     )
-    _write_json(run_dir / "MANIFEST.json", manifest)
-    return run_dir
+    _write_json(manifest_path, manifest)

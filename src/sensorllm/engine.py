@@ -8,6 +8,14 @@ Chat template: each prompt is wrapped as a single user message with
 ``tokenizer.apply_chat_template(..., add_generation_prompt=True, tokenize=False)`` and then
 tokenized with ``add_special_tokens=False`` (the template already emits BOS; letting vLLM
 re-tokenize the text would prepend a second BOS). Token ids go to vLLM directly.
+
+Per-request latency: vLLM 0.33 attaches ``RequestOutput.metrics`` (a ``RequestStateStats``)
+only when stats logging is on, so the engine is built with ``disable_log_stats=False``.
+There is no ``finished_time`` field, and ``arrival_time`` is a frontend wall-clock stamp
+while ``queued_ts``/``last_token_ts`` are engine-core monotonic stamps; subtracting across
+the two clocks is meaningless. ``request_latency_s`` therefore reports
+``last_token_ts - queued_ts`` (same clock: queue entry -> last generated token), or ``None``
+when unavailable.
 """
 
 from __future__ import annotations
@@ -22,6 +30,20 @@ from typing import Any
 import yaml
 
 GPU_MEMORY_UTILIZATION = 0.85
+LATENCY_SOURCE = "vllm RequestStateStats: last_token_ts - queued_ts (engine-core monotonic)"
+
+
+def request_latency_s(metrics: Any) -> float | None:
+    """Queue-entry -> last-token latency from a vLLM ``RequestOutput.metrics``; else None."""
+    if metrics is None:
+        return None
+    q = getattr(metrics, "queued_ts", None)
+    last = getattr(metrics, "last_token_ts", None)
+    if not isinstance(q, int | float) or not isinstance(last, int | float):
+        return None
+    if q <= 0 or last <= 0 or last < q:
+        return None
+    return float(last - q)
 
 
 @dataclass(frozen=True)
@@ -92,6 +114,7 @@ class Engine:
             tokenizer_revision=config.revision,
             dtype=config.dtype,
             gpu_memory_utilization=self.gpu_memory_utilization,
+            disable_log_stats=False,  # needed for RequestOutput.metrics (latency)
         )
         self.tokenizer = self.llm.get_tokenizer()
 
@@ -104,6 +127,10 @@ class Engine:
 
     def generate(self, prompts: Sequence[str]) -> list[str]:
         """Generate one greedy completion per prompt; returned in input order."""
+        return [text for text, _ in self.generate_timed(prompts)]
+
+    def generate_timed(self, prompts: Sequence[str]) -> list[tuple[str, float | None]]:
+        """Like ``generate`` but pairs each completion with ``request_latency_s`` (or None)."""
         from vllm import SamplingParams
         from vllm.inputs import TokensPrompt
 
@@ -112,7 +139,7 @@ class Engine:
         outs = self.llm.generate(inputs, sp, use_tqdm=False)
         if len(outs) != len(prompts):
             raise RuntimeError(f"vLLM returned {len(outs)} outputs for {len(prompts)} prompts")
-        return [o.outputs[0].text for o in outs]
+        return [(o.outputs[0].text, request_latency_s(o.metrics)) for o in outs]
 
     def engine_meta(self) -> dict[str, Any]:
         """Versions and hardware needed to reproduce a run."""
@@ -129,6 +156,8 @@ class Engine:
             "revision": self.config.revision,
             "dtype": self.config.dtype,
             "gpu_memory_utilization": self.gpu_memory_utilization,
+            "disable_log_stats": False,
+            "latency_source": LATENCY_SOURCE,
             "gpu_name": torch.cuda.get_device_name(0),
             "model_config": asdict(self.config),
         }
