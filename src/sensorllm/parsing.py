@@ -1,9 +1,12 @@
 """Parse model completions into a candidate label or an abstention.
 
-Frozen pilot artifact; known limitation: last-mention heuristic can mis-read negations —
-quantified by the calibration protocol, not patched ad hoc.
+Pilot-derived with one deliberate fix: word-boundary candidate matching (the pilot's
+substring matching false-positives on embedded words, e.g. 'displaying' -> LAYING mention).
+Tie-break: longest match at the latest start (pilot's was lexicographic; ties impossible in
+our candidate sets). Remaining known limitation: last-mention heuristic vs negation —
+quantified by the calibration protocol.
 
-Algorithm (pilot's final parser):
+Algorithm (pilot's final parser, with the word-boundary fix above):
 1. Normalize: uppercase; collapse runs of ``-``, ``_`` and whitespace to one space
    (so ``lie-to-sit`` and ``LIE_TO_SIT`` both become ``LIE TO SIT``).
 2. Remove every ``[...]`` or ``(...)`` span that contains ALL candidate labels

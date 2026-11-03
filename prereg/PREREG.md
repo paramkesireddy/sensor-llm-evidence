@@ -14,6 +14,10 @@
 
 ## P6
 
+## Pilot caveats
+
+- Pilot conflict_stats prompts carried whitespace drift on two gyro stats lines, and the pilot parser could false-positive LAYING on embedded substrings; both fixed here — pilot numbers remain exploratory-only.
+
 ## Open controls pending sign-off
 
 - Candidate-order permutation arm for 3-cls (see IDENTIFICATION.md).

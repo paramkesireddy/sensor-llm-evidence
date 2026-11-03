@@ -27,9 +27,22 @@ GOLDEN = [
     ),
     ("the subject transitions: lie-to-sit seems most likely", "LIE_TO_SIT"),
     ("Reasoning: ...\nSummary: The activity is WALKING_UPSTAIRS.", "WALKING_UPSTAIRS"),
+    # word-boundary fix: "displaying" must not count as a LAYING mention
+    ("The sensor is displaying a stable, repetitive pattern throughout.", None),
+]
+
+CANDS2 = ["WALKING", "STANDING"]
+
+GOLDEN_2CLS = [
+    ("brief walking upstairs motion, then mostly still. Summary: STANDING", "STANDING"),
 ]
 
 
-@pytest.mark.parametrize("text,expected", GOLDEN, ids=list("abcdef"))
+@pytest.mark.parametrize("text,expected", GOLDEN, ids=list("abcdefg"))
 def test_parser_golden(text, expected):
     assert parse(text, CANDS3) == expected
+
+
+@pytest.mark.parametrize("text,expected", GOLDEN_2CLS, ids=["h"])
+def test_parser_golden_2cls(text, expected):
+    assert parse(text, CANDS2) == expected
