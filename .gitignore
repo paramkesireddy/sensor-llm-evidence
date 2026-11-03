@@ -11,3 +11,8 @@ __pycache__/
 !/runs/**/results.jsonl
 !/runs/**/RESULTS.md
 *.ipynb_checkpoints
+
+# calibration: parser output and filled human answers stay out of git
+/calibration/parser_labels.jsonl
+/calibration/answers_*.txt
+!/calibration/answers_TEMPLATE.txt
