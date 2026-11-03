@@ -1,0 +1,144 @@
+{
+  "accuracy_by_arm": {
+    "demos_only": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.3333333333333333,
+      "correct": 3,
+      "n": 9,
+      "parse_errors": 0
+    },
+    "seq_stats": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.4444444444444444,
+      "correct": 4,
+      "n": 9,
+      "parse_errors": 0
+    },
+    "stats_only": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.4444444444444444,
+      "correct": 4,
+      "n": 9,
+      "parse_errors": 0
+    },
+    "their_full": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.4444444444444444,
+      "correct": 4,
+      "n": 9,
+      "parse_errors": 0
+    }
+  },
+  "arms": [
+    "their_full",
+    "demos_only",
+    "seq_stats",
+    "stats_only"
+  ],
+  "citable": false,
+  "config_hashes": {
+    "model_cfg": "6c9520db203353cc7a14d6d85aa0b5d83f703ae2a98e84b66d74e133df620ab3",
+    "task_cfg": "8995279ee378298b2b3fe52d400cfc8f040380791df913f8ae649ba20aa13b78"
+  },
+  "cuda_visible_devices": "0",
+  "ended_at": "2026-11-03T19:55:19+00:00",
+  "engine_meta": {
+    "dtype": "bfloat16",
+    "gpu_memory_utilization": 0.28,
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "hf_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "model_config": {
+      "dtype": "bfloat16",
+      "hf_id": "mistralai/Mistral-7B-Instruct-v0.3",
+      "max_new_tokens": 1024,
+      "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+      "temperature": 0.0
+    },
+    "python": "3.12.3",
+    "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+    "torch": "2.14.0+cu130",
+    "transformers": "5.20.2",
+    "vllm": "0.33.0"
+  },
+  "git_dirty": false,
+  "git_sha": "418d9e4e54ec6f21303849e7a745d21c407ee589",
+  "hf_home": "/mnt/bst/a100/cs8050/cs8050-pkesire2/trust27/hf_cache",
+  "hostname": "a100",
+  "items": [
+    [
+      "LAYING",
+      1
+    ],
+    [
+      "LAYING",
+      2
+    ],
+    [
+      "LAYING",
+      3
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      1
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      2
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      3
+    ],
+    [
+      "LIE_TO_SIT",
+      1
+    ],
+    [
+      "LIE_TO_SIT",
+      2
+    ],
+    [
+      "LIE_TO_SIT",
+      3
+    ]
+  ],
+  "model": "mistral7b",
+  "model_cfg": "configs/models/mistral7b.yaml",
+  "n_jobs": 36,
+  "results_sha256": "b3f5fd63b328afad23a9be6eda96cae3aca38ab11f300a761707ecd888c1ac78",
+  "run_type": "instrument_validation",
+  "sessions": [
+    {
+      "arms": {
+        "demos_only": {
+          "n_jobs": 9,
+          "wall_s": 37.96780644450337
+        },
+        "seq_stats": {
+          "n_jobs": 9,
+          "wall_s": 34.8962418269366
+        },
+        "stats_only": {
+          "n_jobs": 9,
+          "wall_s": 21.241575418040156
+        },
+        "their_full": {
+          "n_jobs": 9,
+          "wall_s": 27.738915629684925
+        }
+      },
+      "ended_at": "2026-11-03T19:55:19+00:00",
+      "gen_wall_s": 121.84453931916505,
+      "load_s": 746.8307535778731,
+      "n_todo": 36,
+      "started_at": "2026-11-03T19:53:16+00:00"
+    }
+  ],
+  "started_at": "2026-11-03T19:53:16+00:00",
+  "task": "har3",
+  "task_cfg": "configs/tasks/har3.yaml"
+}

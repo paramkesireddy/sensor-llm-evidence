@@ -8,4 +8,5 @@ __pycache__/
 /runs/**
 !/runs/**/
 !/runs/**/MANIFEST.json
+!/runs/**/results.jsonl
 *.ipynb_checkpoints
