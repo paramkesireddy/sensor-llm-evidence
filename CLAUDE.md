@@ -4,6 +4,10 @@
 1. NEVER fabricate, estimate, or extrapolate an experimental result. Every number
    quoted anywhere must trace to a JSONL in runs/ with a MANIFEST.json
    (git SHA, config hash, pinned HF model revision).
+   Run types: every MANIFEST.json carries run_type: 'instrument_validation' or
+   'confirmatory'. Confirmatory runs require the v0-prereg tag to exist and be an
+   ancestor of HEAD. Instrument-validation runs (engine smoke, parser calibration)
+   may precede the tag but can never be cited as results.
 2. prereg/ is immutable once tagged v0-prereg. Changes only via prereg/AMENDMENTS.md.
 3. No experiment runs before `make test` passes. Tests encode pilot oracles:
    HAPT loader counts (127/120/120/183/60; LIE_TO_SIT eval cap 58), protocol

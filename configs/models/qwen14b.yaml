@@ -1,5 +1,5 @@
 hf_id: Qwen/Qwen2.5-14B-Instruct
-revision: PIN_ME
+revision: cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8
 dtype: bfloat16
 max_new_tokens: 1024
 temperature: 0.0
