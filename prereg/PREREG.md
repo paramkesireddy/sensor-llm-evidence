@@ -14,6 +14,10 @@
 
 ## P6
 
+## Open controls pending sign-off
+
+- Candidate-order permutation arm for 3-cls (see IDENTIFICATION.md).
+
 ## Statistical Plan
 
 - **Design:** paired; every arm is evaluated on the identical set of test items.

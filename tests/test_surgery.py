@@ -1,10 +1,165 @@
-"""Prompt-surgery tests: each arm edits only its declared span."""
+"""Prompt-surgery and demo-selection tests (frozen pilot ports).
 
+Data dir from $SENSORLLM_DATA (default ./data).
+"""
+
+import os
+import re
+from pathlib import Path
+
+import numpy as np
 import pytest
 
-SKIP = pytest.mark.skip(reason="implement in its build step")
+from sensorllm.data.hapt import load_hapt
+from sensorllm.demos import demos_shuffled, demos_theirs, donor_seg
+from sensorllm.prompts.render import render
+from sensorllm.prompts.surgery import (
+    MARKER,
+    ablate,
+    seq_lines,
+    stats_lines,
+    swap_test_seq,
+    swap_test_stats,
+)
+
+# --- ORACLES (pilot; CLAUDE.md rule 3): len(prompt) // 4 ----------------------------------
+LEN4_FULL = 2602
+LEN4_ABLATED = [
+    ({"role": False, "cot": False}, 2108),
+    ({"role": False, "demos": False, "cot": False}, 801),
+    ({"role": False, "demos": False, "cot": False, "seq": False}, 434),
+    ({"role": False, "demos": False, "cot": False, "feats": False}, 501),
+]
+# -----------------------------------------------------------------------------------------
+
+HAPT_DIR = Path(os.environ.get("SENSORLLM_DATA", "data")) / "hapt"
+LAYING = 6
+STATS_RE = re.compile(r"^[XYZ]-axis-mean=.*$", re.MULTILINE)
+SEQ_RE = re.compile(r"^[XYZ]-axis: .*$", re.MULTILINE)
 
 
-@SKIP
-def test_surgery_changes_only_declared_span():
-    raise NotImplementedError
+@pytest.fixture(scope="module")
+def data():
+    if not (HAPT_DIR / "RawData").is_dir():
+        pytest.skip(f"HAPT data not found at {HAPT_DIR}; run `make data` or set SENSORLLM_DATA")
+    return load_hapt(HAPT_DIR)
+
+
+@pytest.fixture(scope="module")
+def test_seg(data):
+    return data[LAYING][1]
+
+
+@pytest.fixture(scope="module")
+def p(data, test_seg):
+    return render(test_seg, "LAYING", demos_theirs(data, "LAYING", 1))
+
+
+def _blocks(prompt):
+    head, tail = prompt.split(MARKER)
+    return head, tail
+
+
+def _example1(head):
+    return head[head.index("EXAMPLE1:") : head.index("EXAMPLE2:")]
+
+
+# ---- ablate ------------------------------------------------------------------------------
+
+def test_len_full(p):
+    assert len(p) // 4 == LEN4_FULL
+
+
+@pytest.mark.parametrize("kw,expected", LEN4_ABLATED)
+def test_len_ablated(p, kw, expected):
+    assert len(ablate(p, **kw)) // 4 == expected
+
+
+def test_ablate_demos(p):
+    q = ablate(p, demos=False)
+    assert "EXAMPLE1" not in q
+    assert "Here are some useful examples you can learn from" not in q
+
+
+def test_ablate_seq(p):
+    q = ablate(p, seq=False)
+    assert "X-axis-mean=" in q
+    assert not SEQ_RE.search(q)
+
+
+def test_ablate_feats(p):
+    q = ablate(p, feats=False)
+    assert "X-axis-mean=" not in q
+    assert SEQ_RE.search(q)
+
+
+def test_ablate_role(p):
+    assert ablate(p, role=False).startswith("Objective:")
+    assert not p.startswith("Objective:")
+
+
+def test_ablate_cot(p):
+    assert ablate(p, cot=False).endswith("ANSWER:")
+
+
+# ---- formatting helpers reproduce the template exactly --------------------------------------
+
+def test_stats_and_seq_lines_match_template(p, test_seg):
+    _, tail = _blocks(p)
+    assert STATS_RE.findall(tail) == stats_lines(test_seg)
+    assert SEQ_RE.findall(tail) == seq_lines(test_seg)
+
+
+# ---- swap surgery --------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def donor(data, test_seg):
+    cls, seg = donor_seg(data, "LAYING", test_seg)
+    assert cls == "WALKING_UPSTAIRS"
+    assert seg.user != test_seg.user
+    return seg
+
+
+def test_swap_test_stats(p, donor):
+    q = swap_test_stats(p, donor)
+    head_p, tail_p = _blocks(p)
+    head_q, tail_q = _blocks(q)
+    assert STATS_RE.findall(tail_q) == stats_lines(donor)
+    assert STATS_RE.findall(tail_q) != STATS_RE.findall(tail_p)
+    assert SEQ_RE.findall(tail_q) == SEQ_RE.findall(tail_p)  # test seq byte-unchanged
+    assert head_q == head_p
+    assert STATS_RE.findall(_example1(head_q)) == STATS_RE.findall(_example1(head_p))
+
+
+def test_swap_test_seq(p, donor):
+    q = swap_test_seq(p, donor)
+    head_p, tail_p = _blocks(p)
+    head_q, tail_q = _blocks(q)
+    assert SEQ_RE.findall(tail_q) == seq_lines(donor)
+    assert SEQ_RE.findall(tail_q) != SEQ_RE.findall(tail_p)
+    assert STATS_RE.findall(tail_q) == STATS_RE.findall(tail_p)  # test stats byte-unchanged
+    assert head_q == head_p
+    assert SEQ_RE.findall(_example1(head_q)) == SEQ_RE.findall(_example1(head_p))
+
+
+# ---- shuffled demos ------------------------------------------------------------------------
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 3])
+def test_demos_shuffled(data, seed):
+    demos, label_map = demos_shuffled(data, "LAYING", 1, np.random.default_rng(seed))
+    assert all(printed != true for printed, true in label_map.items())
+    assert sorted(label_map.values()) == sorted(label_map)
+    _demos2, label_map2 = demos_shuffled(data, "LAYING", 1, np.random.default_rng(seed))
+    assert label_map2 == label_map
+    theirs = demos_theirs(data, "LAYING", 1)
+    for printed, true in label_map.items():
+        assert demos[printed] is theirs[true]
+    assert {id(s) for s in demos.values()} == {id(s) for s in theirs.values()}
+
+
+def test_demos_shuffled_hits_both_derangements(data):
+    maps = {
+        tuple(demos_shuffled(data, "LAYING", 1, np.random.default_rng(s))[1].values())
+        for s in range(20)
+    }
+    assert len(maps) == 2

@@ -18,7 +18,8 @@ Two entry points:
 - ``render_reference``: baseline behaviour — full per-class data_dict over all segments,
   test = seg[i], GT demo = seg[i+1], contrast demos = seg[0].
 - ``render``: controlled-slot harness — three slots per class, so the caller chooses the
-  test item and every demonstration explicitly. With ``demos_theirs`` it must reproduce
+  test item and every demonstration explicitly. With ``demos_theirs``
+  (``sensorllm.demos``, re-exported here) it must reproduce
   ``render_reference`` byte-for-byte (tests/test_fidelity.py).
 """
 
@@ -37,11 +38,16 @@ import jinja2
 import numpy as np
 
 from sensorllm.data.hapt import LABEL2ID, Segment
+from sensorllm.demos import CANDS3, demos_theirs
+
+__all__ = [
+    "CANDS3", "QUERY3", "VENDOR_DIR", "demos_theirs", "render", "render_reference", "to_arrays",
+    "vendored_generate_prompt",
+]
 
 VENDOR_DIR = Path(__file__).resolve().parents[3] / "third_party" / "iot_agent"
 _CONSTANTS_MARKER = "EMBEDDER_MODEL = "
 
-CANDS3: list[str] = ["LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT"]
 QUERY3 = (
     "Based on the given data, choose the activity that the subject is most likely to be "
     "performing from the following options:"
@@ -143,10 +149,3 @@ def render(
         if c != gt:
             put(c, 0, demos[c])
     return _render_jinja(_call_template(data_dict, gt, 1, cands), kb_docs, QUERY3)
-
-
-def demos_theirs(
-    data: Mapping[int, Sequence[Segment]], gt: str, i: int, cands: Sequence[str] = CANDS3
-) -> dict[str, Segment]:
-    """Baseline demonstration choice: GT demo = seg[i+1]; contrast demos = seg[0]."""
-    return {c: data[LABEL2ID[c]][i + 1] if c == gt else data[LABEL2ID[c]][0] for c in cands}

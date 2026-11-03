@@ -46,10 +46,28 @@ def test_pilot_prompt_oracles(p_ref):
     assert "frequency of 10Hz" in p_ref
     assert " ".join("0.318") not in p_ref
     assert OPTIONS_QUIRK in p_ref
-    a = p_ref.index("EXAMPLE1")
-    b = p_ref.index("True ANSWER: LAYING")
-    c = p_ref.index("EXAMPLE2")
-    assert a < b < c
+
+
+# example order = candidate order; fixed across items, so label identity is confounded with
+# list position in 3-cls — see IDENTIFICATION.md.
+ANSWER_SEQUENCE = ["LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT"]
+
+
+def _answer_positions(p):
+    return [p.index(f"True ANSWER: {lab}") for lab in ANSWER_SEQUENCE]
+
+
+def test_examples_in_candidate_order_gt_first(p_ref):
+    pos = _answer_positions(p_ref)
+    assert pos == sorted(pos)
+
+
+def test_examples_in_candidate_order_gt_not_first(data):
+    p = render_reference(data, "WALKING_UPSTAIRS", 1)
+    pos = _answer_positions(p)
+    assert pos == sorted(pos)
+    # GT demo (WALKING_UPSTAIRS) is EXAMPLE2, not EXAMPLE1, here.
+    assert p.index("EXAMPLE1") < pos[0] < p.index("EXAMPLE2") < pos[1]
 
 
 def test_gt_demo_provenance(data):
