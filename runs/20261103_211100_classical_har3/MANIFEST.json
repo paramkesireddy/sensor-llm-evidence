@@ -1,0 +1,50 @@
+{
+  "accuracy": {
+    "full_cv/logreg": {
+      "accuracy": 1.0,
+      "correct": 174,
+      "n": 174
+    },
+    "full_cv/random_forest": {
+      "accuracy": 0.9885057471264368,
+      "correct": 172,
+      "n": 174
+    },
+    "full_cv_all_segments/logreg": {
+      "accuracy": 0.9944903581267218,
+      "correct": 361,
+      "n": 363
+    },
+    "full_cv_all_segments/random_forest": {
+      "accuracy": 0.9917355371900827,
+      "correct": 360,
+      "n": 363
+    },
+    "matched/nearest_exemplar": {
+      "accuracy": 0.9195402298850575,
+      "correct": 160,
+      "n": 174
+    }
+  },
+  "citable": true,
+  "config_hashes": {
+    "task_cfg": "8995279ee378298b2b3fe52d400cfc8f040380791df913f8ae649ba20aa13b78"
+  },
+  "ended_at": "2026-11-03T21:11:07+00:00",
+  "git_dirty": false,
+  "git_sha": "69909243a545b7e016c005d298e5c6a395bf6d82",
+  "hostname": "a100",
+  "kind": "classical",
+  "n_folds": 5,
+  "n_items": 174,
+  "n_records": 522,
+  "results_sha256": "d83669753fb5053ee13fa3033a74de53965aa23a09666afa066aeedaf7841474",
+  "rf_seed": 0,
+  "rf_trees": 500,
+  "run_type": "confirmatory",
+  "sklearn": "1.9.1",
+  "started_at": "2026-11-03T21:11:00+00:00",
+  "status": "complete",
+  "task": "har3",
+  "task_cfg": "configs/tasks/har3.yaml"
+}
