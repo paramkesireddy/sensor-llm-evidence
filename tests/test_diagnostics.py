@@ -1,0 +1,77 @@
+"""Descriptive (non-registered) diagnostics on synthetic records with known answers."""
+
+from types import SimpleNamespace
+
+import numpy as np
+from test_analysis import C, _rec, _run, _run2
+
+from sensorllm.analysis import diagnostics as D
+from sensorllm.analysis import tables as T
+
+
+def _cs(gt, i, pred, donor_cls, src, sha):
+    r = _rec("consistent_swap", gt, i, pred, {"donor_class": donor_cls, "donor_src": src})
+    r["prompt_sha256"] = sha
+    return r
+
+
+def _swap_records():
+    recs = []
+    for k, gt in enumerate(C):
+        d = C[(k + 1) % 3]
+        for i in range(10):
+            src = {"exp": 3, "user": 2} if i < 2 else {"exp": 1, "user": 1}
+            pred = gt if i < 2 else d  # minority prompt -> gt, majority prompt -> donor
+            recs.append(_cs(gt, i, pred, d, src, f"{d}-{src['exp']}"))
+    return recs
+
+
+def test_consistent_swap_by_donor_counts_distinct_prompts_and_partitions():
+    out = D.consistent_swap_by_donor(T.Paired(_run(_swap_records())))
+    assert set(out) == set(C)
+    for d, v in out.items():
+        assert v["gt"] == C[(C.index(d) - 1) % 3]
+        assert v["n"] == 10 and v["n_distinct_prompts"] == 2
+        assert (v["n_donor"], v["n_gt"], v["n_third"]) == (8, 2, 0)
+        assert abs(v["p_donor"]["est"] + v["p_gt"]["est"] + v["p_third"]["est"]
+                   + v["abstain"] - 1) < 1e-12
+        assert sorted(e["n"] for e in v["by_prompt"].values()) == [2, 8]
+
+
+def test_identical_prompt_disagreement_counts_only_repeated_prompts():
+    recs = [{"arm": "a", "prompt_sha256": "x", "pred": "L"},
+            {"arm": "b", "prompt_sha256": "x", "pred": "W"},
+            {"arm": "a", "prompt_sha256": "y", "pred": "L"},
+            {"arm": "a", "prompt_sha256": "y", "pred": "L"},
+            {"arm": "a", "prompt_sha256": "z", "pred": None}]
+    v = D.identical_prompt_disagreement(recs)
+    assert v["n_distinct_prompts"] == 3 and v["n_prompts_served_more_than_once"] == 2
+    assert v["n_records_in_repeated_prompts"] == 4
+    assert v["n_repeated_prompts_with_disagreeing_preds"] == 1
+    assert v["disagreeing"]["x"]["arms"] == ["a", "b"]
+
+
+def test_option_position_first_plus_last_plus_abstain_is_one():
+    recs = []
+    for gt, other in (("WALKING", "STANDING"), ("STANDING", "WALKING")):
+        for i in range(10):
+            order = [gt, other] if i % 2 else [other, gt]
+            pred = None if i == 0 else order[0] if i < 7 else order[1]
+            recs.append(_rec("randorder_full", gt, i, pred, {"order": order}))
+    v = D.option_position(T.Paired(_run2(recs)))["randorder_full"]
+    assert abs(v["p_first"]["est"] - 12 / 20) < 1e-12
+    assert abs(v["p_last"]["est"] - 6 / 20) < 1e-12
+    assert abs(v["p_first"]["est"] + v["p_last"]["est"] + v["abstain"] - 1) < 1e-12
+    assert abs(v["p_first_answered"]["est"] - 12 / 18) < 1e-12
+    assert v["p_gt_listed_first"] == 0.5
+
+
+def test_donor_lengths_reports_each_distinct_donor_and_class_median():
+    seg = lambda e, u, n: SimpleNamespace(exp=e, user=u, acc=np.zeros((n, 3)))
+    data = {0: [seg(1, 1, 10), seg(3, 2, 20), seg(4, 5, 40)],
+            1: [seg(1, 1, 7), seg(3, 2, 9)], 2: [seg(1, 1, 3), seg(3, 2, 5)]}
+    l2i = dict(zip(C, range(3), strict=True))
+    out = D.donor_lengths(T.Paired(_run(_swap_records())), data, l2i)
+    assert out["LAYING"]["class_median_length"] == 20
+    assert out["LAYING"]["donors"] == {"exp1_user1": {"length": 10, "prompt_sha256": "LAYING-1"},
+                                       "exp3_user2": {"length": 20, "prompt_sha256": "LAYING-3"}}
