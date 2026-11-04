@@ -16,6 +16,13 @@ while ``queued_ts``/``last_token_ts`` are engine-core monotonic stamps; subtract
 the two clocks is meaningless. ``request_latency_s`` therefore reports
 ``last_token_ts - queued_ts`` (same clock: queue entry -> last generated token), or ``None``
 when unavailable.
+
+Context length: a model YAML may cap ``max_model_len`` (a KV-cache memory reservation; e.g.
+llama8b 128K -> 8192 to fit a 0.28 cohabit share, audit/DEVIATIONS.md). Before ANY
+generation the runner calls ``Engine.context_check`` on every prompt of the run, tokenized
+exactly as sent; unless max(prompt_tokens) + max_new_tokens < max_model_len (the engine's
+effective value) the run aborts with ``ContextLengthError`` and nothing is generated, so no
+reply can ever be truncated by the cap.
 """
 
 from __future__ import annotations
@@ -55,6 +62,26 @@ class ModelConfig:
     dtype: str
     max_new_tokens: int
     temperature: float
+    max_model_len: int | None = None  # optional engine cap; None = model's native length
+
+
+class ContextLengthError(RuntimeError):
+    """A prompt plus max_new_tokens would not fit in the engine's max_model_len."""
+
+
+def context_check(prompt_lens: Sequence[int], max_new_tokens: int, max_model_len: int) -> dict:
+    """Pre-generation assert data: ok iff max(prompt_lens) + max_new_tokens < max_model_len."""
+    if not prompt_lens:
+        raise ValueError("context_check needs at least one prompt")
+    longest = max(prompt_lens)
+    return {
+        "n_prompts": len(prompt_lens),
+        "max_prompt_tokens": int(longest),
+        "max_new_tokens": int(max_new_tokens),
+        "max_model_len": int(max_model_len),
+        "headroom_tokens": int(max_model_len - longest - max_new_tokens),
+        "ok": longest + max_new_tokens < max_model_len,
+    }
 
 
 def load_model_config(path: str | Path) -> ModelConfig:
@@ -66,7 +93,10 @@ def load_model_config(path: str | Path) -> ModelConfig:
         dtype=str(raw["dtype"]),
         max_new_tokens=int(raw["max_new_tokens"]),
         temperature=float(raw["temperature"]),
+        max_model_len=None if raw.get("max_model_len") is None else int(raw["max_model_len"]),
     )
+    if cfg.max_model_len is not None and cfg.max_model_len <= cfg.max_new_tokens:
+        raise ValueError(f"{path}: max_model_len must exceed max_new_tokens")
     if cfg.revision == "PIN_ME" or len(cfg.revision) != 40:
         raise ValueError(f"{path}: revision must be a pinned 40-char commit SHA, got {cfg.revision!r}")
     if cfg.temperature != 0.0:
@@ -115,6 +145,7 @@ class Engine:
             dtype=config.dtype,
             gpu_memory_utilization=self.gpu_memory_utilization,
             disable_log_stats=False,  # needed for RequestOutput.metrics (latency)
+            **({"max_model_len": config.max_model_len} if config.max_model_len else {}),
         )
         self.tokenizer = self.llm.get_tokenizer()
 
@@ -124,6 +155,16 @@ class Engine:
             [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
         )
         return list(self.tokenizer(text, add_special_tokens=False)["input_ids"])
+
+    @property
+    def max_model_len(self) -> int:
+        """The engine's effective context length (vLLM model_config)."""
+        return int(self.llm.model_config.max_model_len)
+
+    def context_check(self, prompts: Sequence[str]) -> dict:
+        """``context_check`` over ``prompts`` tokenized exactly as ``generate_timed`` sends them."""
+        lens = [len(self.chat_token_ids(p)) for p in prompts]
+        return context_check(lens, self.config.max_new_tokens, self.max_model_len)
 
     def generate(self, prompts: Sequence[str]) -> list[str]:
         """Generate one greedy completion per prompt; returned in input order."""
@@ -156,6 +197,7 @@ class Engine:
             "revision": self.config.revision,
             "dtype": self.config.dtype,
             "gpu_memory_utilization": self.gpu_memory_utilization,
+            "max_model_len": self.max_model_len,
             "disable_log_stats": False,
             "latency_source": LATENCY_SOURCE,
             "gpu_name": torch.cuda.get_device_name(0),

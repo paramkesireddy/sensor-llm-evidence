@@ -3,3 +3,4 @@ revision: 0e9e39f249a16976918f6564b8830bc894c89659
 dtype: bfloat16
 max_new_tokens: 1024
 temperature: 0.0
+max_model_len: 8192

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 import sensorllm.runner as R
-from sensorllm.engine import request_latency_s
+from sensorllm.engine import ContextLengthError, context_check, load_model_config, request_latency_s
 
 MODEL_CFG = Path("configs/models/mistral7b.yaml")
 TASK_CFG = Path("configs/tasks/har3.yaml")
@@ -122,3 +122,56 @@ def test_latency_recorded_when_engine_provides_it(tmp_path):
 )
 def test_request_latency_s(metrics, expected):
     assert request_latency_s(metrics) == expected
+
+
+# --- pre-generation context-length assert (engine.context_check) ---------------------------
+
+
+
+class FakeContextEngine(FakeTimedEngine):
+    def __init__(self, max_model_len):
+        self.limit, self.generated = max_model_len, False
+
+    def context_check(self, prompts):
+        return context_check([len(p) for p in prompts], 1024, self.limit)
+
+    def generate_timed(self, prompts):
+        self.generated = True
+        return super().generate_timed(prompts)
+
+
+def test_context_check_is_strict():
+    assert context_check([7000, 7167], 1024, 8192)["ok"]  # 7167 + 1024 = 8191 < 8192
+    out = context_check([7168], 1024, 8192)  # 8192 is not < 8192
+    assert not out["ok"]
+    assert out["headroom_tokens"] == 0
+    assert out["max_prompt_tokens"] == 7168
+
+
+def test_llama8b_config_caps_context_and_others_do_not():
+    assert load_model_config("configs/models/llama8b.yaml").max_model_len == 8192
+    assert load_model_config(MODEL_CFG).max_model_len is None
+
+
+@needs_data
+def test_context_overflow_aborts_before_any_generation(tmp_path):
+    eng = FakeContextEngine(max_model_len=10)  # every real prompt is longer than 10 chars
+    with pytest.raises(ContextLengthError):
+        _run(tmp_path, lambda *_: eng)
+    m = _manifest(tmp_path)
+    assert m["status"] == "aborted"
+    assert m["error_type"] == "ContextLengthError"
+    assert m["context_check"]["ok"] is False
+    assert not eng.generated
+    (run_dir,) = tmp_path.iterdir()
+    assert not (run_dir / "results.jsonl").exists() or not R.read_results(run_dir / "results.jsonl")
+
+
+@needs_data
+def test_context_check_recorded_in_manifest_when_ok(tmp_path):
+    eng = FakeContextEngine(max_model_len=10**9)
+    _run(tmp_path, lambda *_: eng)
+    m = _manifest(tmp_path)
+    assert m["status"] == "complete"
+    assert m["context_check"]["ok"] is True
+    assert m["context_check"]["n_prompts"] == len(ITEMS)

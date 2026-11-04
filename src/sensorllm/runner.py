@@ -413,14 +413,29 @@ def _execute(
     meta = engine.engine_meta()
     manifest.setdefault("engine_meta", meta)
     session["engine_meta"] = meta
+    jobs_by_arm = {a: build_jobs(data, [a], todo_items[a], cands) for a in arms if todo_items[a]}
+    # Pre-generation context assert (engine.context_check): every prompt of this session,
+    # tokenized as sent, must satisfy max(prompt) + max_new_tokens < max_model_len; the
+    # result is recorded in the MANIFEST before any generation, and failure aborts the run.
+    if hasattr(engine, "context_check"):
+        cc = engine.context_check([j.prompt for js in jobs_by_arm.values() for j in js])
+        session["context_check"] = cc
+        manifest["context_check"] = cc
+        _write_json(manifest_path, manifest)
+        if not cc["ok"]:
+            from sensorllm.engine import ContextLengthError
+
+            raise ContextLengthError(
+                f"max prompt {cc['max_prompt_tokens']} + max_new_tokens {cc['max_new_tokens']}"
+                f" >= max_model_len {cc['max_model_len']}; aborting before any generation"
+            )
     manifest["status"] = "running"
     _write_json(manifest_path, manifest)
 
     for arm in arms:
-        its = todo_items[arm]
-        if not its:
+        if arm not in jobs_by_arm:
             continue
-        jobs = build_jobs(data, [arm], its, cands)
+        jobs = jobs_by_arm[arm]
         t1 = time.perf_counter()
         if hasattr(engine, "generate_timed"):
             outs = engine.generate_timed([j.prompt for j in jobs])
