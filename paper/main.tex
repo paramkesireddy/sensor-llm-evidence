@@ -1,0 +1,998 @@
+% =====================================================================================
+% Double-blind ACM sigconf draft (ACM TRUST 2027, CMT #451).
+% INTEGRITY CONVENTION: every empirical number is preceded by a comment line
+%   % num: <paper/numbers.json key> | <run dir> | <fmt>
+% and is machine-checked by scripts/check_paper_numbers.py (run by `make paper`).
+% Non-numbers.json sources (test oracles, configs, upstream code) carry a
+%   % src: <file:line>
+% comment instead. Anything not yet run is a \todo{}. Verdict strings are copied
+% verbatim from the RESULTS.md / numbers.json verdict fields.
+% =====================================================================================
+\documentclass[sigconf,review,anonymous]{acmart}
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[TRUST '27]{ACM TRUST 2027}{2027}{}
+\acmYear{2027}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage[colorinlistoftodos,textsize=footnotesize]{todonotes}
+\setuptodonotes{inline,color=orange!25,bordercolor=orange}
+\newcommand{\arm}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\verdict}[1]{\emph{``#1''}}
+\newcommand{\pred}[1]{\textsc{#1}}
+\newcommand{\pts}{\,pts}
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+\title{Reading the Signal or Reading the Scaffold? Disentangling Evidence Use in LLM Reasoning over IoT Sensor Data}
+
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}\country{}}
+
+% ABSTRACT: must be the text registered with CMT #451, verbatim. The PI will update the
+% findings clause after the model grid completes; until then it stays exactly as registered.
+% The registered text was not available in the repository when this draft was generated,
+% so it is a placeholder -- do NOT write a new abstract here.
+\begin{abstract}
+\todo[inline]{Paste the abstract registered with CMT \#451 here, verbatim (not in the repository at draft time). Findings clause to be updated by the PI after the grid completes.}
+\end{abstract}
+
+% CCSXML omitted: regenerate the <ccs2012> block from https://dl.acm.org/ccs (concept ids not
+% transcribed by hand). The \ccsdesc lines below are what renders.
+\ccsdesc[500]{General and reference~Evaluation}
+\ccsdesc[300]{General and reference~Empirical studies}
+\ccsdesc[300]{Computing methodologies~Natural language processing}
+
+\keywords{trustworthy evaluation; large language models; IoT sensing; pre-registration; shortcut learning; reproducibility}
+
+\maketitle
+
+% =====================================================================================
+\section{Introduction}
+
+Large language models are increasingly proposed as general-purpose reasoners over raw
+IoT sensor streams: prompted with accelerometer traces, ECG windows or machine telemetry,
+they are reported to recognise activities, flag arrhythmias and diagnose faults without
+task-specific training~\cite{xu2024penetrative,ji2024hargpt,an2026iotllm}. The deployment
+stakes are concrete. Health and industrial monitoring operate on \emph{unseen subjects}
+and unseen machines, so an accuracy figure is only useful if it measures what the model
+does with the signal in front of it.
+
+A single accuracy number, however, aggregates at least four evidence channels that a
+sensor prompt makes available: the \emph{signal} itself (raw sequences), \emph{external
+statistics} computed by the prompt builder (per-axis means and variances),
+\emph{demonstrations} (labelled examples, possibly from the same subject), and
+\emph{format} (role text, option lists and their order, answer scaffolds). These channels
+are confounded by construction: a model can score well by reading the signal, by
+pattern-matching precomputed statistics against a near-duplicate demonstration, or by
+exploiting regularities in option order. The literature on in-context
+learning~\cite{min2022rethinking} and multiple-choice
+sensitivity~\cite{zheng2024mcq,pezeshkpour2024order} suggests that each of these can
+move accuracy on its own, and shortcut learning~\cite{geirhos2020shortcut} is the generic
+name for the failure mode.
+
+We separate the channels with an audit-then-intervene design. We first audit the released
+code of a recent LLM--sensor framework at a pinned commit and turn each unintended protocol
+property into a candidate validity threat. We then pre-register a set of single-edit
+prompt interventions, each of which removes, replaces or permutes exactly one channel on
+identical test items, together with predictions, decision rules and a statistical plan.
+The grid covers five open-weight models on two axes (family at 7--8B; scale from 7B to
+32B), and the analysis uses paired estimators on matched items.
+
+\textbf{Contributions.}
+\begin{itemize}
+  \item A quantified audit of a public LLM--sensor evaluation protocol, with every
+  finding tied to a file and line at a pinned upstream commit (\S\ref{sec:audit}).
+  \item An intervention protocol that turns enumerated validity threats into measured,
+  paired deltas with pre-registered decision rules (\S\ref{sec:method}).
+  \item A bounded account of evidence use across model family and scale: which channels
+  move accuracy, which do not, and which pre-registered claims had to be withdrawn
+  (\S\ref{sec:results}; family/scale grid partly pending).
+  \item A released harness (anonymised for review) and a reviewer checklist distilled
+  from the audit and protocol (\S\ref{sec:discussion}).
+\end{itemize}
+
+We write in two registers. Properties of the baseline protocol that we believe were
+unintended are reported in an \emph{audit} register: factual, with code locations, and
+without inference about intent. What models do under our interventions is reported in a
+neutral \emph{mechanism} register. This is not a takedown. The baseline's open code release
+is what made the audit possible, and several of our findings run \emph{against} the threat
+we expected (\S\ref{sec:discussion}).
+
+% =====================================================================================
+\section{Background and Related Work}
+
+\textbf{LLMs on sensor data.} Penetrative AI~\cite{xu2024penetrative} showed that LLMs can
+be prompted to reason over physical-world signals, HarGPT~\cite{ji2024hargpt} evaluated
+zero-shot human activity recognition from IMU data, and IoT-LLM~\cite{an2026iotllm}
+combines preprocessed sensor data, retrieved domain knowledge and demonstrations in a
+single framework. Representation choices matter. Numeric serialisation and tokenisation
+change what a model can compute from a time
+series~\cite{gruver2023zeroshot,spathis2024first,singh2024tokenization}, and
+chain-of-thought scaffolds~\cite{wei2022cot} are standard in these prompts.
+
+\textbf{Mechanics of in-context learning.} Min et al.~\cite{min2022rethinking} found that
+replacing demonstration labels with random ones often costs little, which suggests that
+demonstrations act through format and label space rather than input--label binding.
+Multiple-choice studies document option-order and option-ID
+sensitivity~\cite{zheng2024mcq,pezeshkpour2024order}. Scaling does not guarantee
+reliability~\cite{zhou2024larger}.
+
+\textbf{Shortcut learning.} Models can solve benchmarks through cues that do not transfer
+to deployment~\cite{geirhos2020shortcut}. Our contribution is \emph{evaluation
+methodology}. We do not propose a competing sensor system; we measure which channels an
+existing protocol's accuracy actually depends on.
+
+% =====================================================================================
+\section{Audit of the Baseline Protocol}\label{sec:audit}
+
+We audited the baseline framework~\cite{an2026iotllm} at its public commit
+\texttt{1af61d1}\footnote{Full SHA
+\texttt{1af61d1becdebfd9c32bc63f2c2943ffd9781c13}. The two prompt-construction files are
+vendored byte-for-byte in our harness, with their sha256 recorded.}.
+We use the HAR task on the UCI smartphone dataset with postural
+transitions~\cite{reyesortiz2015hapt}. Hereafter we refer to it as ``the baseline
+framework''. Table~\ref{tab:audit} lists the properties we found. Each one is reproduced
+by an oracle test in our harness, and each one became an intervention target or a logged
+deviation.
+Every upstream location in Table~\ref{tab:audit} comes from the harness's generated audit
+record. A script checks out the pinned commit and locates each claim's anchor string by
+fixed-string search; a claim whose anchor is not found is withdrawn. All twelve anchors
+were found.
+
+\begin{table*}[t]
+\caption{Audit of the baseline protocol at upstream commit \texttt{1af61d1}. Locations are
+\texttt{file:line} in the upstream tree, taken from the generated audit record (claim letters in
+brackets); \texttt{gp} $=$ \texttt{common/generate\_prompt.py}. Same-subject and same-session rates are
+over evaluation items $i=1..n$ (test $=$ segment $i$, demonstration $=$ segment $i{+}1$),
+as asserted by the harness oracle tests.}\label{tab:audit}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}X p{3.2cm}@{}}
+\toprule
+Property & Observation & Location \\
+\midrule
+Ground-truth demonstration is the adjacent segment &
+The demonstration for the true class is segment $i{+}1$ of the same class list as test
+segment $i$, so it frequently comes from the same subject and session. Same-subject rate
+% src: tests/test_protocol.py:23-26 (SAME_USER_ADJ oracle) and :27-30 (SAME_SESSION_ADJ)
+WALKING 77\%, STANDING 75\%, LAYING 75\%, WALKING\_UPSTAIRS 84\%, LIE\_TO\_SIT 52.5\%;
+same-session rate 53\%, 50\%, 50\%, 67\%, 3.4\% respectively. &
+\texttt{gp:159} (2-cls), \texttt{gp:216} (3-cls) [d] \\
+Fixed contrast demonstrations &
+Every non-true-class demonstration is segment 0 of its class, which is exp01/user01 for
+all classes, so the contrast set is identical across items. &
+\texttt{gp:120} [e] \\
+GT-first option order (2-cls) &
+Every option list prints the true class first, \texttt{[ground\_ans, contract\_ans]},
+and the true-class example is always EXAMPLE1. & \texttt{gp:164, 181, 189, 204} [g] \\
+Stated vs.\ effective sampling rate &
+% src: src/sensorllm/data/hapt.py:1-12 (stride 45 / 45//4 on 50 Hz raw); audit/DEVIATIONS.md row 1
+The prompt states 10\,Hz. The released loader takes every 45th sample of the 50\,Hz
+recording for basic classes and every 11th for transitions, i.e.\ about 1.1\,Hz and
+4.5\,Hz. & text \texttt{gp:167, 169} and 7 more [i]; loader \texttt{common/read\_data.py:293, 356--357} [c] \\
+Digit spacing absent &
+\texttt{format\_number} has its digit-spacing code commented out and returns
+\texttt{str(number)}. \todo{cite where the paper describes digit spacing} & \texttt{gp:104--112} [a] \\
+Scoring and decoding &
+Replies are scored by a GPT-3.5-turbo judge (\texttt{eval\_by\_gpt}). Generation defaults to
+temperature 0.5. We score with a deterministic parser and decode greedily instead (logged
+deviations). & judge \texttt{common/utils.py:47--55} [l]; temperature \texttt{common/args.py:86--88} [b] \\
+Retrieval components &
+The retrieval query embeds hand-written label rules (e.g.\ ``significant fluctuations
+\ldots WALKING\_UPSTAIRS''). The retrieved-demonstration slot in the template is commented
+out, although \texttt{main.py} still wires the retriever. & \texttt{imports.py:90} [h]; \texttt{gp:264}, \texttt{main.py:102--186} [f] \\
+Other &
+ECG prompts use the adjacent beat as their demonstration. Data paths are hard-coded absolute
+paths. & \texttt{gp:31--37, 296--301} [k]; \texttt{common/read\_data.py} (24 sites) [j] \\
+Per-class item cap &
+The evaluation loop takes $n=\min(100, |\text{class}|-2)$ items, so LIE\_TO\_SIT
+contributes 58 items against a stated ``100 per label''.
+% src: tests/test_protocol.py:18-21 (EVAL_CAP oracle, LIE_TO_SIT_EVAL_CAP = 58)
+\todo{cite the paper's ``100 per label'' statement and the upstream loop location (not an audit-record claim)} & harness oracle \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Two properties drive our design. First, the \emph{adjacent-segment demonstration}: a
+near-duplicate of the test window, often from the same subject, sits in the prompt with
+its label. A model, or a 1-NN rule, can match against it without reading anything that
+transfers to unseen subjects. Second, the \emph{GT-first option order}: in the 2-class
+task, the first listed option is always correct, so a position preference alone predicts
+accuracy. We reproduce what the released code does, not what the paper text states
+(e.g.\ the effective sampling rate), and log each such choice as a deviation.
+
+% =====================================================================================
+\section{Identification Methodology}\label{sec:method}
+
+\textbf{Channel model.} We write a prompt as
+$P = (\rho, K, D, x_{\text{seq}}, x_{\text{stats}}, F)$: role text $\rho$, domain
+knowledge $K$, demonstrations $D=\{(d_c, \ell_c)\}$ with data $d_c$ and printed label
+$\ell_c$, the test item's raw sequences $x_{\text{seq}}$ and summary statistics
+$x_{\text{stats}}$, and format $F$ (option lists, their order, example order, CoT
+scaffold). Each arm applies one operator $T_a$ to the baseline render $P_0$ of the same item
+and leaves every other component byte-identical. Table~\ref{tab:ident} lists the arms. Its rows for
+arms that lacked a registered entry were added by amendment A2, which documents them
+and changes no prediction or threshold.
+Examples: $T_{\text{heldout}}$ replaces $D$'s data with segments from other subjects;
+$T_{\text{shuffle}}$ applies a derangement $\pi$ to the printed labels,
+$\ell_c \mapsto \ell_{\pi(c)}$; $T_{\text{conflict-stats}}$ replaces $x_{\text{stats}}$ with
+a donor segment's; $T_{\text{perm}}$ permutes the order inside $F$.
+
+\textbf{Paired estimators.} Every arm in a run covers the identical item set
+$\{(g, i)\}$. With $c_a(i)\in\{0,1\}$ the correctness of arm $a$ on item $i$ (abstention
+scored $0$), the paired delta is
+\begin{equation}
+\hat\Delta_{b-a} = \frac{1}{n}\sum_{i=1}^{n}\bigl[c_b(i) - c_a(i)\bigr],
+\end{equation}
+with a 95\% percentile CI from a paired bootstrap that resamples items (2{,}000 resamples,
+seed 0, a shared index vector across arms). Pairwise accuracy contrasts use the exact
+McNemar test on discordant pairs~\cite{mcnemar1947}. The confirmatory families
+P1, P3, P5 and P7 are corrected with Holm's step-down procedure~\cite{holm1979}; P4 and P6
+are threshold checks. \emph{Abstention convention}: a reply the parser cannot map to a
+single candidate counts as incorrect in raw accuracy. Conditional accuracy (over answered
+items) and the abstention rate are always reported alongside.
+
+\textbf{P7 excess definitions.} Over answered items of the candidate-permuted arm,
+\emph{label excess} $=P(\hat y=\pred{lie\_to\_sit})-\tfrac13$ and \emph{position excess}
+$=P(\hat y=\text{option shown third})-\tfrac13$. The semantics claim requires label
+excess $>$ position excess with a paired-bootstrap CI excluding zero.
+
+\textbf{Pre-registration.} Predictions P1--P7, decision rules and the statistical plan were
+frozen in a version-controlled pre-registration and tagged before any confirmatory run.
+The harness refuses to start a confirmatory run unless that tag is an ancestor of the
+checked-out commit. One amendment (A1, Appendix~\ref{app:a1}) clarifies the P1
+abstention clause. It only tightens the inconsistency-handling criterion, and the
+amendment discloses what was visible when it was written. Where the frozen text leaves a
+choice open, we fixed an operationalization before analysis and mark it [op]. Two of
+these bear on the Holm inputs and verdicts reported here. (i) P1's inconsistency-handling
+criterion must hold in \emph{both} conflict arms, mirroring ``BOTH'' in the motion-veto
+clause. (ii) P1's Holm input is the intersection--union $p$: the maximum over the two arms
+of the exact one-sided binomial $p$ for $H_0\colon P(\pred{walking}\mid\text{answered})\le 0.65$.
+The full [op] list is in Appendix~\ref{app:op}.
+
+\begin{table*}[t]
+\caption{Identification table, verbatim from the pre-registration's \texttt{IDENTIFICATION.md}.
+Rows above the rule are frozen at the pre-registration tag. Rows below were added by amendment
+A2: descriptive documentation of registered arms, with no prediction or threshold
+changes.}\label{tab:ident}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{3.1cm}XXX@{}}
+\toprule
+Arm & Identifies & Holding fixed & Residual confounds \\
+\midrule
+% src: prereg/IDENTIFICATION.md (frozen v0-prereg row)
+example-order invariant & in 3-cls, example position $\perp$ gt (candidate order fixed) & --- & label identity confounded with LIST POSITION \\
+% src: prereg/IDENTIFICATION.md (frozen v0-prereg row)
+candidate-order permutation (their\_full\_perm; P7, advisor-approved 2026-11-03) & separates label-semantics from position effects & same items, same demos & adds one arm per model \\
+% src: prereg/IDENTIFICATION.md (frozen v0-prereg row)
+gtfirst\_full vs randorder\_full (2-cls) & the TOTAL format-position leak: option order + example position, jointly (randorder\_full rewrites all 4 option lists to a seeded order and, on an independent seeded coin, swaps the two example bodies; headers stay sequential) & same items, same demo segments, same slot whitespace & option-order and example-position effects not separated by this delta (meta.order / meta.example\_swap allow a post-hoc split) \\
+\midrule
+% src: prereg/IDENTIFICATION.md (A2 row)
+their\_full (3-cls) & the baseline render: reference for P4 clause 2 and P7 & --- & all channels present at once \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+demos\_only vs demos\_only\_heldout (3-cls; P3) & benefit of the baseline's adjacent-segment demos over one random demo per class from users other than the test user and user 1 & role and CoT removed in both; same test block, option lists, demo slots & heldout demos differ in subject AND in temporal adjacency; one seeded draw per item \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+demos\_only\_shuffled vs demos\_only (3-cls; P5) & label-data binding vs printed-label copying: the same demo segments shown under a seeded derangement of the three labels (meta.label\_map) & role and CoT removed; same demo data and test block & one of the two 3-derangements per item; demo position and label move together \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+seq\_stats, stats\_only, seq\_only (3-cls) & test-block evidence without demos: raw sequences + statistics, statistics only, sequences only & role, demos and CoT removed in all three; same test item & removing a channel also shortens the prompt \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+conflict\_stats / conflict\_seq (3-cls) & which test-block channel drives the prediction when they disagree: statistics (resp. raw sequence) lines replaced by those of a donor segment & seq\_stats frame (no role, demos, CoT); the other channel from the gt segment & donor = next class cyclically, first segment of a different user; one donor class per gt (meta.stats\_class / meta.seq\_class) \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+consistent\_swap (3-cls; P2) & the ceiling: both test-block channels from the donor segment, so P(pred = donor) bounds conflict-arm donor rates & seq\_stats frame; same donor rule as the conflict arms & donor class fixed per gt, so the ceiling is per (gt, donor) pair \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+seq\_stats\_rand (2-cls; P1 reference) & consistent reference for P1: seq\_stats frame with both option lists in a seeded 50/50 GT-first/GT-second order (meta.order) & role, demos, CoT removed; test item & --- \\
+% src: prereg/IDENTIFICATION.md (A2 row)
+conflict\_stats\_rand / conflict\_seq\_rand (2-cls; P1) & motion-veto vs inconsistency handling: as conflict\_stats / conflict\_seq on 2 classes (donor = the other class) with seeded option order & seq\_stats\_rand frame and order rule & exactly one channel carries WALKING data, so ''following motion'' = pred == WALKING; direction = which channel was transplanted \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% =====================================================================================
+\section{Experimental Setup}\label{sec:setup}
+
+\textbf{Models.} The \emph{family axis} uses
+Mistral-7B-Instruct-v0.3~\cite{jiang2023mistral}, Llama-3.1-8B-Instruct~\cite{llama3herd}
+and Qwen2.5-7B-Instruct~\cite{qwen2025qwen25}. The \emph{scale axis} uses
+Qwen2.5-7B/14B/32B-Instruct. Weights are pinned to Hugging Face revisions
+(Table~\ref{tab:models}).
+
+\begin{table}[t]
+\caption{Models and pinned revisions (first 12 hex digits).}\label{tab:models}
+\small
+% src: configs/models/{mistral7b,llama8b,qwen7b,qwen14b,qwen32b}.yaml (revision field)
+\begin{tabular}{@{}lll@{}}
+\toprule
+Model & Axis & Revision \\
+\midrule
+Mistral-7B-Instruct-v0.3 & family & \texttt{c170c708c41d} \\
+Llama-3.1-8B-Instruct & family & \texttt{0e9e39f249a1} \\
+Qwen2.5-7B-Instruct & family, scale & \texttt{a09a35458c70} \\
+Qwen2.5-14B-Instruct & scale & \texttt{cf98f3b3bbb4} \\
+Qwen2.5-32B-Instruct & scale & \texttt{5ede1c97bbab} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Tasks and items.} HAR-3cls (LAYING, WALKING\_UPSTAIRS, LIE\_TO\_SIT) uses 58 items
+per class, capped by LIE\_TO\_SIT, for 174 items. HAR-2cls (WALKING, STANDING) uses 100
+items per class, for 200. Items are identical across arms within a task.
+
+\textbf{Engine.} We use vLLM~\cite{kwon2023vllm} (0.33.0) with greedy decoding ($T=0$) and
+at most 1{,}024 new tokens. Greedy decoding in a batched engine is not guaranteed to be
+bitwise reproducible across hardware, batch composition or library versions, so we
+report the engine version, GPU and memory share in every run manifest.
+Llama-3.1-8B's engine context is capped at 8{,}192 tokens so it fits a shared-GPU memory share
+(a logged deviation that reserves memory only). Before any generation, a check over every
+prompt of a run requires the longest prompt plus the generation budget to fit below the cap,
+and records the result in the manifest.
+
+\textbf{Parser.} The scorer is deterministic and frozen before confirmatory runs. It
+matches candidate labels at word boundaries and takes the \emph{last} mentioned candidate.
+A reply with no candidate mention is an abstention. This replaces the baseline's LLM
+judge (a logged deviation). \emph{Calibration}: a fixed-seed sample of 60 replies,
+stratified by run, arm and outcome across both Mistral-7B runs, plus a census of all
+abstentions, is labelled by two independent human labelers. Labelers see only the reply
+text and follow a written rule: label the final committed answer; hedging is
+\textsc{abstain}; a retraction wins. We report Cohen's $\kappa$ between the labelers and
+between each labeler and the parser. \todo{$\kappa$ pending (human labels not yet collected); abstention-census size and $\kappa$ to be filled from calibration output.}
+As a descriptive instrument check, we also report per arm the share of answered replies
+whose \emph{first} mentioned candidate differs from the parsed (last-mentioned) one
+(Appendix~\ref{app:parser}). This is not an error rate.
+
+\textbf{Provenance.} Every run writes a manifest before the engine loads: git SHA,
+config hashes, pinned model revision, run type, GPU and memory share. Status moves from
+loading to running to complete, partial or aborted, and the results file's sha256 is
+recorded at the end. Runs are append-only and superseded, never rewritten. Analysis
+refuses incomplete, dirty-tree or hash-mismatched runs. Every number in this paper is
+keyed in a generated \texttt{numbers.json} to its run directory and commit.
+
+% =====================================================================================
+\section{Results}\label{sec:results}
+
+\subsection{P4: the matched-access floor}
+
+\textit{Prediction (frozen):} ``the nearest-exemplar classifier (= 1-NN = nearest-centroid
+with one demo per class) on the 12 prompt-visible statistics must reach >=85\% on
+HAR-3cls AND >= the best LLM arm per model; otherwise the capability-floor claim is
+withdrawn from the abstract.''
+
+The nearest-exemplar rule sees exactly what the prompt shows: the 12 summary statistics
+of the test item and of the prompt's own demonstrations. Table~\ref{tab:classical} gives
+it alongside full-access classifiers trained with subject-held-out cross-validation.
+Logistic regression is perfect on the evaluation items. We expected this: the three
+classes are linearly separable in the 12 statistics the prompt already prints. That is
+itself a finding about the benchmark. The task does not require reading the raw signal.
+
+\begin{table}[t]
+\caption{Classical baselines on HAR-3cls (accuracy, \%). Matched access uses only the
+prompt's own demonstrations; full access uses all segments of the candidate classes.}\label{tab:classical}
+\small
+\begin{tabular}{@{}p{4.3cm}lrr@{}}
+\toprule
+Model (access) & scored on & acc & correct/$n$ \\
+\midrule
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.classical.matched/nearest_exemplar.correct | runs/20261103_211100_classical_har3 | int
+% num: har3.classical.matched/nearest_exemplar.n | runs/20261103_211100_classical_har3 | int
+nearest-exemplar (matched access: the prompt's own demos) & eval items & 92.0 & 160/174 \\
+% num: har3.classical.full_cv/logreg.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.classical.full_cv/logreg.correct | runs/20261103_211100_classical_har3 | int
+% num: har3.classical.full_cv/logreg.n | runs/20261103_211100_classical_har3 | int
+logistic regression (full access, subject-held-out 5-fold) & eval items & 100.0 & 174/174 \\
+% num: har3.classical.full_cv/random_forest.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.classical.full_cv/random_forest.correct | runs/20261103_211100_classical_har3 | int
+% num: har3.classical.full_cv/random_forest.n | runs/20261103_211100_classical_har3 | int
+random forest (full access, subject-held-out 5-fold) & eval items & 98.9 & 172/174 \\
+% num: har3.classical.full_cv_all_segments/logreg.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.classical.full_cv_all_segments/logreg.correct | runs/20261103_211100_classical_har3 | int
+% num: har3.classical.full_cv_all_segments/logreg.n | runs/20261103_211100_classical_har3 | int
+logistic regression (full access) & all segments & 99.4 & 361/363 \\
+% num: har3.classical.full_cv_all_segments/random_forest.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.classical.full_cv_all_segments/random_forest.correct | runs/20261103_211100_classical_har3 | int
+% num: har3.classical.full_cv_all_segments/random_forest.n | runs/20261103_211100_classical_har3 | int
+random forest (full access) & all segments & 99.2 & 360/363 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+For Mistral-7B, the matched-access floor (92.0\%) exceeds the best LLM arm (\arm{their_full}, 47.7\%).
+% num: har3.mistral7b.P4.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+\textbf{Verdict (Mistral-7B):} \verdict{floor claim holds (both clauses)}.
+
+\subsection{Mistral-7B: evidence use on HAR-3cls}\label{sec:mistral}
+
+\textit{Predictions (frozen).} P3: ``per model, if the 95\% paired-bootstrap CI of
+[conditional accuracy(their demos) - conditional accuracy(heldout\_rand)] lies within
++/-5 pts, we conclude no leakage benefit.'' P5: ``per model, follows-printed-label <=40\%
+AND positive conditional shuffle cost => demonstrations work through label-data binding,
+not copying. Any model >50\% follows-printed-label is declared a copier and the binding
+claim scoped to the others.'' P7: ``The label-semantics claim is supported iff label
+excess exceeds position excess with a 95\% paired bootstrap CI excluding zero; if position
+excess >= label excess, the semantics claim is withdrawn.''
+
+Table~\ref{tab:har3} and Figure~\ref{fig:har3} give per-arm accuracy. Five findings
+follow.
+
+\begin{table}[t]
+\caption{Mistral-7B, HAR-3cls per-arm accuracy (\%, $n=174$ per arm; 95\% paired-bootstrap
+CI). $^\dagger$For conflict and swap arms, ``raw'' is $P(\hat y = \text{gt})$, the class
+of the untouched channel or original item, not an accuracy.}\label{tab:har3}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Arm & raw [95\% CI] & cond. & abstain \\
+\midrule
+% num: har3.mistral7b.arms.their_full.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{their\_full} & 47.7 [40.2, 55.2] & 48.5 & 1.7 \\
+% num: har3.mistral7b.arms.their_full_perm.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full_perm.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full_perm.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full_perm.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.their_full_perm.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{their\_full\_perm} & 41.4 [33.9, 48.9] & 43.6 & 5.2 \\
+% num: har3.mistral7b.arms.demos_only.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{demos\_only} & 38.5 [31.0, 45.4] & 38.5 & 0.0 \\
+% num: har3.mistral7b.arms.demos_only_heldout.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_heldout.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_heldout.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_heldout.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_heldout.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{demos\_only\_heldout} & 35.1 [28.2, 42.0] & 35.1 & 0.0 \\
+% num: har3.mistral7b.arms.demos_only_shuffled.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_shuffled.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_shuffled.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_shuffled.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only_shuffled.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{demos\_only\_shuffled} & 40.8 [33.3, 48.3] & 40.8 & 0.0 \\
+% num: har3.mistral7b.arms.seq_stats.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_stats.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_stats.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_stats.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_stats.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{seq\_stats} & 39.1 [31.6, 46.0] & 39.1 & 0.0 \\
+% num: har3.mistral7b.arms.stats_only.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.stats_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.stats_only.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.stats_only.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.stats_only.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{stats\_only} & 36.2 [28.7, 43.1] & 36.2 & 0.0 \\
+% num: har3.mistral7b.arms.seq_only.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_only.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_only.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_only.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{seq\_only} & 37.4 [31.0, 44.8] & 38.0 & 1.7 \\
+% num: har3.mistral7b.arms.conflict_stats.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_stats.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_stats.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_stats.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_stats.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{conflict\_stats}$^\dagger$ & 38.5 [31.6, 45.4] & 38.5 & 0.0 \\
+% num: har3.mistral7b.arms.conflict_seq.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_seq.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_seq.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_seq.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.conflict_seq.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{conflict\_seq}$^\dagger$ & 37.9 [30.5, 45.4] & 37.9 & 0.0 \\
+% num: har3.mistral7b.arms.consistent_swap.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.consistent_swap.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.consistent_swap.raw_acc_hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.consistent_swap.cond_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.consistent_swap.abstain_rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\texttt{consistent\_swap}$^\dagger$ & 35.6 [28.7, 43.1] & 35.6 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+% Generated by scripts/make_figures.py from paper/numbers.json (keys in PDF metadata):
+% har3.mistral7b.arms.<arm>.raw_acc{,_lo,_hi} | runs/20261103_211129_mistral7b_har3_confirmatory
+% har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3
+\includegraphics[width=\columnwidth]{figures/f1_har3_arms.pdf}
+\caption{Mistral-7B, HAR-3cls: raw accuracy per own-data arm with 95\% paired-bootstrap
+CIs. Dashed: chance (1/3). Solid: nearest-exemplar on the prompt's own statistics.}\label{fig:har3}
+\end{figure}
+
+\textbf{(1) A simple rule on the prompt's own features beats the model.}
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+Matched-access nearest-exemplar reaches 92.0\% against the best LLM arm's 47.7\%, so P4
+holds on both clauses.
+
+\textbf{(2) Shuffled-label demonstrations are no worse than correct-label ones.}
+% num: har3.mistral7b.arms.demos_only_shuffled.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.demos_only.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+With labels deranged, accuracy is 40.8\% versus 38.5\% with correct labels.
+% num: har3.mistral7b.P5.shuffle_cost_cond.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.shuffle_cost_cond.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.shuffle_cost_cond.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+The conditional shuffle cost is $-$2.3 [$-$8.0, 2.9]\pts.
+% num: har3.mistral7b.P5.fpl_answered.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.fpl_answered.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.fpl_answered.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+The model follows the printed label in 33.9\% [27.0, 41.4] of answered items.
+We find no evidence that the demonstration labels carry causal weight. This is consistent
+with demonstrations acting as format calibration rather than through label--data binding.
+The CI does not establish equivalence at the $\pm$5-point margin. The pre-registered
+binding prediction (P5) is not supported.
+% num: har3.mistral7b.P5.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+\textbf{P5 verdict:} \verdict{binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0)}.
+
+\textbf{(3) Under candidate permutation, predictions track list position, not label identity.}
+% num: har3.mistral7b.P7.position_excess.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.position_excess.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.position_excess.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+The option shown third is chosen 15.8 [7.9, 23.6]\pts above 1/3.
+% num: har3.mistral7b.P7.label_excess.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.label_excess.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.label_excess.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+LIE\_TO\_SIT is chosen $-$30.9 [$-$32.7, $-$28.5]\pts relative to 1/3.
+% num: har3.mistral7b.P7.diff.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.diff.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.diff.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har2.mistral7b.holm_all.families.P7.p_holm | runs/20261103_231950_mistral7b_har2_confirmatory | p3
+The label$-$position difference is $-$46.7 [$-$54.5, $-$38.2]\pts (Holm-adjusted $p=.004$ across P1/P3/P5/P7).
+% num: har3.mistral7b.P7.mcnemar_full_vs_perm.delta_raw.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.mcnemar_full_vs_perm.p | runs/20261103_211129_mistral7b_har3_confirmatory | p3
+Permuting the candidates changes raw accuracy by $-$6.3\pts (McNemar $p=.126$).
+% num: har3.mistral7b.P7.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+\textbf{P7 verdict:} \verdict{semantics claim withdrawn (position excess >= label excess)}.
+
+\textbf{(4) GT-first ordering suppressed accuracy rather than inflating it.} On HAR-2cls
+(\S\ref{sec:format}), randomising option order and example position raises accuracy.
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.p | runs/20261103_231950_mistral7b_har2_confirmatory | p3
+The gain is $+$9.0 [1.5, 16.0]\pts (McNemar $p=.030$).
+% num: har2.mistral7b.diagnostics.last_listed.conflict_seq_rand.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.last_listed.randorder_full.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+In the randomised arms the model picks the \emph{last}-listed option 54.0--57.5\% of the time
+(Table~\ref{tab:har2}). This is a recency bias, which the GT-first order works against.
+
+\textbf{(5) No motion preference under conflict; leakage inconclusive.}
+% num: har2.mistral7b.P1.verdict | runs/20261103_231950_mistral7b_har2_confirmatory | str
+P1: \verdict{mixed (neither pattern met; claim limited)} (\S\ref{sec:format}).
+% num: har3.mistral7b.P3.delta_cond.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P3.delta_cond.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P3.delta_cond.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+For P3, the adjacent-demonstration benefit is 3.4 [$-$1.7, 8.6]\pts on conditional accuracy.
+% num: har3.mistral7b.P3.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+\textbf{P3 verdict:} \verdict{inconclusive (CI not inside +/-5 pts and not > 0)}.
+
+\textbf{Conflict readout (P2; interpretive).}
+% num: har3.mistral7b.P2_conflict.p2_ceiling.pooled.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+The consistent-swap ceiling is 64.4\% pooled. It is uneven across pairs:
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+94.8\% (LAYING$\leftarrow$WALKING\_UPSTAIRS), 0.0\% (WALKING\_UPSTAIRS$\leftarrow$LIE\_TO\_SIT), 98.3\% (LIE\_TO\_SIT$\leftarrow$LAYING).
+Swapping in a LIE\_TO\_SIT window never yields a LIE\_TO\_SIT prediction, matching the
+near-absence of that label under permutation. Conflict-arm donor rates are therefore read
+only relative to this ceiling.
+
+\begin{table}[t]
+\caption{Holm--Bonferroni across P1, P3, P5, P7 (Mistral-7B). Inputs are [op]: P1
+intersection--union binomial $p$; P3 bootstrap equivalence (TOST, $\pm$5\,pts); P5 and P7
+two-sided bootstrap $p$.}\label{tab:holm}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Family & $p$ & $p_{\text{Holm}}$ \\
+\midrule
+% num: har2.mistral7b.holm_all.families.P1.p | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+% num: har2.mistral7b.holm_all.families.P1.p_holm | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+P1 & 1.0000 & 1.0000 \\
+% num: har2.mistral7b.holm_all.families.P3.p | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+% num: har2.mistral7b.holm_all.families.P3.p_holm | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+P3 & 0.5487 & 1.0000 \\
+% num: har2.mistral7b.holm_all.families.P5.p | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+% num: har2.mistral7b.holm_all.families.P5.p_holm | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+P5 & 0.4448 & 1.0000 \\
+% num: har2.mistral7b.holm_all.families.P7.p | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+% num: har2.mistral7b.holm_all.families.P7.p_holm | runs/20261103_231950_mistral7b_har2_confirmatory | p4
+P7 & 0.0010 & 0.0040 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Format-position effects (HAR-2cls)}\label{sec:format}
+
+\textit{Prediction (frozen):} P1: ``Motion-veto is supported iff the motion-bearing channel
+is chosen in >=65\% of answered items in BOTH transplant directions AND abstention is within
++10 pts of the consistent reference arm. Inconsistency-handling is supported iff abstention
+>= 2x the consistent reference AND answered choices split 45-55\%. Any other pattern is
+reported as mixed and the claim limited.'' (Abstention clause per amendment A1.)
+
+\begin{table}[t]
+\caption{Mistral-7B, HAR-2cls ($n=200$ per arm). ``last'' $=P(\hat y=\text{last-listed option})$, a diagnostic.
+$^\dagger$pred $=$ gt, not an accuracy.}\label{tab:har2}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Arm & raw [95\% CI] & abstain & last \\
+\midrule
+% num: har2.mistral7b.arms.gtfirst_full.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.gtfirst_full.raw_acc_lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.gtfirst_full.raw_acc_hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.gtfirst_full.abstain_rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.last_listed.gtfirst_full.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+\texttt{gtfirst\_full} & 66.0 [59.0, 72.5] & 0.0 & 34.0 \\
+% num: har2.mistral7b.arms.randorder_full.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.randorder_full.raw_acc_lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.randorder_full.raw_acc_hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.randorder_full.abstain_rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.last_listed.randorder_full.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+\texttt{randorder\_full} & 75.0 [69.0, 80.5] & 0.0 & 57.5 \\
+% num: har2.mistral7b.arms.seq_stats_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.seq_stats_rand.raw_acc_lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.seq_stats_rand.raw_acc_hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.seq_stats_rand.abstain_rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.last_listed.seq_stats_rand.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+\texttt{seq\_stats\_rand} & 52.5 [45.5, 60.0] & 0.0 & 56.0 \\
+% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc_lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc_hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_stats_rand.abstain_rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.last_listed.conflict_stats_rand.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+\texttt{conflict\_stats\_rand}$^\dagger$ & 45.5 [38.5, 52.0] & 0.0 & 54.5 \\
+% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc_lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc_hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_seq_rand.abstain_rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.last_listed.conflict_seq_rand.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+\texttt{conflict\_seq\_rand}$^\dagger$ & 52.0 [45.0, 59.0] & 0.0 & 54.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+% Generated by scripts/make_figures.py from paper/numbers.json (keys in PDF metadata):
+% har2.mistral7b.arms.{gtfirst_full,randorder_full}.raw_acc{,_lo,_hi}, har2.mistral7b.diagnostics.last_listed.*
+%   | runs/20261103_231950_mistral7b_har2_confirmatory
+\includegraphics[width=\columnwidth]{figures/f2_har2_order.pdf}
+\caption{Mistral-7B, HAR-2cls: GT-first versus randomised format (option order and
+example position jointly), with 95\% paired-bootstrap CIs.}\label{fig:har2}
+\end{figure}
+
+% num: har2.mistral7b.P1.directions.conflict_stats_rand.p_walking_answered.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.P1.directions.conflict_stats_rand.p_walking_answered.lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.P1.directions.conflict_stats_rand.p_walking_answered.hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+In the conflict arms, exactly one channel carries WALKING's data. $P(\hat y=\pred{walking}\mid\text{answered})$ is 40.5 [34.0, 47.0]\% when the statistics are transplanted
+% num: har2.mistral7b.P1.directions.conflict_seq_rand.p_walking_answered.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.P1.directions.conflict_seq_rand.p_walking_answered.lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.P1.directions.conflict_seq_rand.p_walking_answered.hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+and 48.0 [41.0, 55.0]\% when the sequence is transplanted.
+% num: har2.mistral7b.diagnostics.walking_base_rate_ref.p_walking_answered | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+The rate in the consistent reference arm is 48.5\%.
+Abstention is zero in every arm, including the reference. Under A1 the spike threshold is
+therefore 5\pts, and neither pattern is met. Table~\ref{tab:pergt} breaks the conflict arms
+down by ground truth.
+% num: har2.mistral7b.P1.verdict | runs/20261103_231950_mistral7b_har2_confirmatory | str
+\textbf{P1 verdict:} \verdict{mixed (neither pattern met; claim limited)}.
+
+\begin{table}[t]
+\caption{HAR-2cls conflict arms by ground truth (\%): follow-kept $=P(\hat y=\text{gt})$,
+follow-donor $=P(\hat y=\text{donor})$. ``stats'' $=$ \arm{conflict_stats_rand}, ``seq'' $=$ \arm{conflict_seq_rand}.}\label{tab:pergt}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Transplanted & gt & donor & $n$ & kept & donor & abst. \\
+\midrule
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.donor_class | runs/20261103_231950_mistral7b_har2_confirmatory | str
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.p_gt | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.p_donor | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.abstain | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+stats & WALKING & STANDING & 100 & 36.0 & 64.0 & 0.0 \\
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.donor_class | runs/20261103_231950_mistral7b_har2_confirmatory | str
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.p_gt | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.p_donor | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.abstain | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+stats & STANDING & WALKING & 100 & 55.0 & 45.0 & 0.0 \\
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.donor_class | runs/20261103_231950_mistral7b_har2_confirmatory | str
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.p_gt | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.p_donor | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.abstain | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+seq & WALKING & STANDING & 100 & 50.0 & 50.0 & 0.0 \\
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.donor_class | runs/20261103_231950_mistral7b_har2_confirmatory | str
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.p_gt | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.p_donor | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.abstain | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+seq & STANDING & WALKING & 100 & 54.0 & 46.0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Family and scale (P6)}\label{sec:p6}
+
+\textit{Prediction (frozen):} P6: ``the pattern `LAYING is predicted in <15\% of conflict
+items where LAYING is one side' persists at 32B; falsified if >=30\%. Directional:
+LIE\_TO\_SIT-as-posture misreadings decline with scale.''
+
+\todo[inline]{Llama-3.1-8B: HAR-3cls + HAR-2cls per-arm tables and verdicts (runs in progress with max\_model\_len capped at 8192; logged deviation).}
+\todo[inline]{Qwen2.5-7B: HAR-3cls + HAR-2cls per-arm tables and verdicts (runs complete; RESULTS.md generated; to be filled from numbers.json).}
+\todo[inline]{Qwen2.5-14B: runs pending.}
+\todo[inline]{Qwen2.5-32B: runs pending (requires an idle GPU at the default memory share).}
+\todo[inline]{P6 verdict line from RESULTS.md once the scale runs land; Holm refresh.}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/f3_scale_placeholder.pdf}
+\caption{\todo{P6 scale figure: placeholder axes only; no data.}}\label{fig:scale}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Cross-model verdicts (verbatim from each run's RESULTS.md).}\label{tab:master}
+\small
+\begin{tabularx}{\textwidth}{@{}lXllll@{}}
+\toprule
+Family & Mistral-7B & Llama-3.1-8B & Qwen2.5-7B & Qwen2.5-14B & Qwen2.5-32B \\
+\midrule
+% num: har2.mistral7b.P1.verdict | runs/20261103_231950_mistral7b_har2_confirmatory | str
+P1 & mixed (neither pattern met; claim limited) & \todo{} & \todo{} & \todo{} & \todo{} \\
+% num: har3.mistral7b.P3.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+P3 & inconclusive (CI not inside +/-5 pts and not > 0) & \todo{} & \todo{} & \todo{} & \todo{} \\
+% num: har3.mistral7b.P4.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+P4 & floor claim holds (both clauses) & \todo{} & \todo{} & \todo{} & \todo{} \\
+% num: har3.mistral7b.P5.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+P5 & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & \todo{} & \todo{} & \todo{} & \todo{} \\
+% num: har3.mistral7b.P7.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+P7 & semantics claim withdrawn (position excess >= label excess) & \todo{} & \todo{} & \todo{} & \todo{} \\
+P6 & n/a (scale axis) & n/a & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% =====================================================================================
+\section{Discussion}\label{sec:discussion}
+
+\textbf{A bounded account for Mistral-7B.} Format-position effects and the demonstrations'
+role as a template dominate this model's behaviour on the baseline protocol. Option
+position moves predictions more than label identity (P7), and correct demonstration labels
+buy nothing measurable over deranged ones (P5). Demonstration labels and label semantics
+contribute little. The signal's contribution is \emph{bounded}, not absent. In the
+consistent swap, predictions follow a transplanted LAYING or WALKING\_UPSTAIRS window
+almost perfectly, but a LIE\_TO\_SIT window is never named as such. The model separates
+the two basic classes and does not use the transition class. Meanwhile, the prompt's own
+features support
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct0
+92\% accuracy with a one-line rule (P4). Accuracy on this protocol
+therefore says little about whether the model reads the signal.
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+\todo{PI: confirm this qualification of the drafted ``signal content contributes little'' sentence (P2 ceiling shows per-pair donor-following of 94.8\% / 98.3\% / 0.0\%).}
+
+\textbf{Measure the threat, do not assume its sign.} The audit flagged GT-first ordering as
+a leak, and we expected it to inflate accuracy. It did the opposite: randomising raised
+accuracy, because the model's recency bias works against a correct first option.
+An enumerated validity threat is a hypothesis about bias, and its \emph{sign} must be
+measured before it is corrected for or cited.
+
+\begin{figure}[t]
+\fbox{\begin{minipage}{0.95\columnwidth}\small
+\textbf{Reviewer checklist for LLM--sensor evaluations}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \emph{Demonstration provenance}: are demonstrations drawn from the test subject or
+session, or adjacent in time? Report a held-out-subject arm.
+\item \emph{Matched-access floor}: does a 1-NN or linear rule on exactly the
+prompt-visible features match the LLM?
+\item \emph{Option order}: is the correct option's position randomised and its effect
+measured, not just assumed?
+\item \emph{Label role}: does accuracy survive shuffled demonstration labels and permuted
+candidate order?
+\item \emph{Stated vs.\ effective preprocessing}: do sampling rate, rounding and
+serialisation in the code match the text?
+\item \emph{Scoring}: is the scorer deterministic and calibrated against human labels, with
+abstentions counted and reported?
+\end{enumerate}
+\end{minipage}}
+\caption{Checklist distilled from the audit and protocol.}\label{fig:checklist}
+\end{figure}
+
+% =====================================================================================
+\section{Limitations and Threats to Validity}
+
+\textbf{Scope.} We study HAR only. The baseline also covers ECG, which we scoped out of
+this study. The models are open-weight and at most 32B, the family/scale grid is still
+pending, and all prompts come from one template family. \textbf{Instrument.} The parser
+is a heuristic. On some arms the first-mention diagnostic diverges from the parsed label
+often (Appendix~\ref{app:parser}), and its human calibration ($\kappa$) is pending.
+\textbf{Determinism.} Greedy decoding in vLLM is not guaranteed bitwise reproducible
+across hardware or batch composition. \textbf{Hypothesis provenance.} Our predictions were
+derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
+numbers are exploratory and are not reported as results. P1's reference arm and motion
+channel were defined by the PI after the aggregate per-arm table had been seen (amendment
+A1 discloses what was visible).
+
+% =====================================================================================
+\section{Conclusion}
+
+On the audited protocol, one open 7B model's accuracy is dominated by format position and
+demonstration templating. A nearest-exemplar rule on the prompt's own statistics reaches
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct0
+% num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct0
+92\%, against 48\% for the best LLM arm. One audited ``leak'' turned out to suppress
+accuracy. Paired, pre-registered interventions turn such threats into measured quantities.
+The remaining family and scale results will establish how far this account generalises.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\appendix
+
+\section{Prompt excerpts per arm (abbreviated)}\label{app:prompts}
+\begin{small}
+\begin{verbatim}
+[role] You are an assistant sports scientist specialized in ...
+Objective: ... [LAYING, WALKING_UPSTAIRS, LIE_TO_SIT]
+Sensor Data and Expert Knowledge: ... frequency of 10Hz ...
+Here are some useful examples you can learn from:
+EXAMPLE1: <demo data: X/Y/Z-axis sequences, mean/var lines>
+QUESTION: ... [LAYING, WALKING_UPSTAIRS, LIE_TO_SIT]
+True ANSWER: LAYING
+EXAMPLE2: ...   EXAMPLE3: ...
+You need to comprehensively analyze ...   [CoT scaffold]
+Now give your response according to the following sensor data:
+Sensor data: <test sequences> <test mean/var lines>
+QUESTION: ... [LAYING, WALKING_UPSTAIRS, LIE_TO_SIT]
+Reasoning:
+Summary:
+\end{verbatim}
+\end{small}
+\arm{their_full}: as above. \arm{their_full_perm}: every option list in a seeded
+permutation. \arm{demos_only}: role and CoT removed. \arm{demos_only_heldout}: demo data
+from random other subjects (never user 1 or the test user). \arm{demos_only_shuffled}:
+printed labels deranged. \arm{seq_stats}: role, demos, CoT removed; \arm{stats_only} /
+\arm{seq_only}: additionally remove sequences / statistics. \arm{conflict_stats} /
+\arm{conflict_seq} / \arm{consistent_swap}: test-block statistics / sequences / both
+from a donor of the next class. 2-cls: \arm{gtfirst_full} is the baseline render;
+\arm{randorder_full} rewrites all option lists to a seeded order and swaps the two example
+bodies on an independent seeded coin; \arm{*_rand} arms randomise option order.
+\todo{Replace with verbatim excerpts from one rendered prompt per arm.}
+
+\section{Amendment A1 (verbatim)}\label{app:a1}
+\begin{small}
+\textbf{A1 --- 2026-11-03T23:55Z --- P1 inconsistency-handling abstention clause.}
+\emph{Clause amended.} P1: ``Inconsistency-handling is supported iff abstention >= 2x the
+consistent reference AND answered choices split 45-55\%.''
+\emph{Clarification.} The ``2x the consistent reference'' abstention clause presumed a
+positive reference abstention rate. With reference (seq\_stats\_rand) abstention rate r,
+the clause is read as requiring a genuine abstention spike: conflict-arm abstention >=
+max(2r, 5 percentage points).
+\emph{Effect.} This only tightens the inconsistency-handling criterion (with r = 0 the
+original ``2x'' would be met by any abstention rate, including 0). The motion-veto
+criterion (>= 65\% motion-bearing channel in both directions AND abstention within +10 pts
+of the reference) is untouched.
+\emph{Disclosure of what was visible before this clarification.} Mistral-7B HAR-2cls
+per-arm aggregates had been computed and reported: abstention 0 in every arm (including
+the reference and both conflict arms), and pooled pred == gt rates per arm
+% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+(conflict\_stats\_rand 45.5\%, conflict\_seq\_rand 52.0\%). Per-direction choice splits
+(per ground-truth class, i.e.\ which channel carried WALKING) had not yet been computed.
+\end{small}
+
+\section{Operationalization notes [op]}\label{app:op}
+\begin{small}
+Items are paired by $(g,i)$. Raw accuracy counts abstention as wrong.
+\textbf{P3}: $\Delta=$ cond(\arm{demos_only}) $-$ cond(\arm{demos_only_heldout}); inside
+$(-5,+5)$ $\Rightarrow$ no leakage benefit; CI lower bound $>0$ $\Rightarrow$ leakage
+benefit; else inconclusive. Holm input: TOST-style bootstrap equivalence $p$.
+\textbf{P5}: follows-printed-label over answered items; ``positive'' cost read as CI
+excluding 0. Holm input: two-sided bootstrap $p$ of the cost.
+\textbf{P7}: excesses over answered permuted items. Holm input: two-sided bootstrap $p$ of
+the difference.
+\textbf{P1}: reference \arm{seq_stats_rand}; motion $=\hat y=\pred{walking}$ over
+answered items per conflict arm; inconsistency-handling required in both arms. Holm input:
+intersection--union binomial $p$.
+\textbf{P4} clause 2: best LLM arm over arms whose test block is the item's own data.
+\end{small}
+
+\section{Parser first-mention diagnostic}\label{app:parser}
+\begin{small}
+Share of answered replies whose first-mentioned candidate differs from the parser's
+last-mention label. This is descriptive and not an error rate.\\[2pt]
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Task & Arm & first$\neq$parsed & rate (\%) \\
+\midrule
+% num: har3.mistral7b.parser_diagnostic.their_full.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.their_full.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.their_full.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{their\_full} & 3/174 & 1.7 \\
+% num: har3.mistral7b.parser_diagnostic.their_full_perm.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.their_full_perm.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.their_full_perm.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{their\_full\_perm} & 7/174 & 4.0 \\
+% num: har3.mistral7b.parser_diagnostic.demos_only.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.demos_only.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.demos_only.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{demos\_only} & 12/174 & 6.9 \\
+% num: har3.mistral7b.parser_diagnostic.demos_only_heldout.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.demos_only_heldout.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.demos_only_heldout.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{demos\_only\_heldout} & 8/174 & 4.6 \\
+% num: har3.mistral7b.parser_diagnostic.demos_only_shuffled.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.demos_only_shuffled.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.demos_only_shuffled.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{demos\_only\_shuffled} & 8/174 & 4.6 \\
+% num: har3.mistral7b.parser_diagnostic.seq_stats.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.seq_stats.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.seq_stats.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{seq\_stats} & 22/174 & 12.6 \\
+% num: har3.mistral7b.parser_diagnostic.stats_only.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.stats_only.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.stats_only.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{stats\_only} & 75/174 & 43.1 \\
+% num: har3.mistral7b.parser_diagnostic.seq_only.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.seq_only.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.seq_only.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{seq\_only} & 36/174 & 20.7 \\
+% num: har3.mistral7b.parser_diagnostic.conflict_stats.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.conflict_stats.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.conflict_stats.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{conflict\_stats} & 28/174 & 16.1 \\
+% num: har3.mistral7b.parser_diagnostic.conflict_seq.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.conflict_seq.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.conflict_seq.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{conflict\_seq} & 12/174 & 6.9 \\
+% num: har3.mistral7b.parser_diagnostic.consistent_swap.n_first_ne_parsed | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.consistent_swap.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.parser_diagnostic.consistent_swap.rate | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+har3 & \texttt{consistent\_swap} & 0/174 & 0.0 \\
+% num: har2.mistral7b.parser_diagnostic.gtfirst_full.n_first_ne_parsed | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.gtfirst_full.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.gtfirst_full.rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+har2 & \texttt{gtfirst\_full} & 33/200 & 16.5 \\
+% num: har2.mistral7b.parser_diagnostic.randorder_full.n_first_ne_parsed | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.randorder_full.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.randorder_full.rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+har2 & \texttt{randorder\_full} & 18/200 & 9.0 \\
+% num: har2.mistral7b.parser_diagnostic.seq_stats_rand.n_first_ne_parsed | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.seq_stats_rand.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.seq_stats_rand.rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+har2 & \texttt{seq\_stats\_rand} & 56/200 & 28.0 \\
+% num: har2.mistral7b.parser_diagnostic.conflict_stats_rand.n_first_ne_parsed | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.conflict_stats_rand.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.conflict_stats_rand.rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+har2 & \texttt{conflict\_stats\_rand} & 57/200 & 28.5 \\
+% num: har2.mistral7b.parser_diagnostic.conflict_seq_rand.n_first_ne_parsed | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.conflict_seq_rand.n | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.mistral7b.parser_diagnostic.conflict_seq_rand.rate | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+har2 & \texttt{conflict\_seq\_rand} & 50/200 & 25.0 \\
+\bottomrule
+\end{tabular}
+\end{small}
+
+\section{Reproduction}
+An anonymised repository will be provided to the chairs on request
+\todo{swap in an anonymous.4open.science link before submission}. The repository has
+\texttt{make test} (oracle tests, including byte-fidelity of the vendored template),
+\texttt{scripts/run.py} (confirmatory runs, gated on the pre-registration tag),
+\texttt{scripts/make\_results.py} (per-run RESULTS.md and \texttt{numbers.json}),
+\texttt{scripts/make\_figures.py} and \texttt{make paper} (which re-verifies every traced
+number in this file).
+
+\end{document}

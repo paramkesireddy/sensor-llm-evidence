@@ -16,3 +16,13 @@ __pycache__/
 /calibration/parser_labels*.jsonl
 /calibration/answers_*.txt
 !/calibration/answers_TEMPLATE*.txt
+
+# paper build artifacts (figures/*.pdf are generated but committed)
+/paper/main.pdf
+/paper/*.aux
+/paper/*.log
+/paper/*.bbl
+/paper/*.blg
+/paper/*.out
+/paper/*.fls
+/paper/*.fdb_latexmk
