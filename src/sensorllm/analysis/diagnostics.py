@@ -150,6 +150,7 @@ def swap_windows(p: Paired) -> dict[str, Any]:
                 raise ValueError(f"window {key} served under two prompt hashes")
             modal = min(e["preds"].items(), key=lambda kv: (-kv[1], kv[0]))
             out[key] = {"donor": d, "n": e["n"], "modal": modal[0], "n_modal": modal[1],
+                        "modal_abbr": ABBR.get(modal[0], modal[0]),
                         "n_labels": len(e["preds"]), "preds": e["preds"]}
     return out
 
