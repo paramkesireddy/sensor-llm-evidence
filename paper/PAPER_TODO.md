@@ -7,8 +7,7 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
 ## Toolchain
 - [x] Compiles with tectonic 0.15.0 (~/.local/bin; `make paper` falls back to it when latexmk is absent).
 - [x] Overfull boxes cleared (class names abbreviated LAY/WU/LTS in body; `\allowbreak` in remaining full names;
-  Table 1 columns ragged-right). 10 pages after §8.1 (body ends p.8; ~700 chars of App. C/D spill to p.10) —
-  trim pending PI choice.
+  Table 1 columns ragged-right). 9 pages (after §8.1, Appendix B cut to A1's decision line + pointer).
 
 ## Grid (runs)
 - [x] Qwen2.5-7B HAR-3cls + HAR-2cls: committed; column and §6.4/§7 filled.
@@ -35,8 +34,8 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
   < .05. Correction to the ruling's premise: prereg/PREREG.md has no determinism caveat (only "Greedy decoding
   (T=0)"), so the text calls it a post-hoc measurement, not a pre-registered concern. Prefix caching: on
   (vLLM 0.33.0 default; `enable_prefix_caching=True` in each run's engine-init log, which is not persisted in runs/).
-- [ ] Engine args (prefix caching, scheduler limits) are not in MANIFEST engine_meta; consider recording them for
-  the 32B runs (code change to sensorllm.engine; needs sign-off as it changes the manifest schema mid-grid).
+- [x] MANIFEST `engine_settings` (additive, PI-approved) written from the 32B runs on; the eight prior runs'
+  engine-start config lines preserved in audit/ENGINE_STARTLINES.md; DEVIATIONS row added.
 
 ## Text
 - [x] Abstract: CMT #451 registered text, verbatim (supplied by the PI 2026-11-04).

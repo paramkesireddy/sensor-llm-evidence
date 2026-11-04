@@ -1449,27 +1449,11 @@ from a donor of the next class. 2-cls: \arm{gtfirst_full} is the baseline render
 \arm{randorder_full} rewrites all option lists to a seeded order and swaps the two example
 bodies on an independent seeded coin; \arm{*_rand} arms randomise option order.
 
-\section{Amendment A1 (verbatim)}\label{app:a1}
-\begin{small}
-\textbf{A1 --- 2026-11-03T23:55Z --- P1 inconsistency-handling abstention clause.}
-\emph{Clause amended.} P1: ``Inconsistency-handling is supported iff abstention >= 2x the
-consistent reference AND answered choices split 45-55\%.''
-\emph{Clarification.} The ``2x the consistent reference'' abstention clause presumed a
-positive reference abstention rate. With reference (seq\_stats\_rand) abstention rate r,
-the clause is read as requiring a genuine abstention spike: conflict-arm abstention >=
-max(2r, 5 percentage points).
-\emph{Effect.} This only tightens the inconsistency-handling criterion (with r = 0 the
-original ``2x'' would be met by any abstention rate, including 0). The motion-veto
-criterion (>= 65\% motion-bearing channel in both directions AND abstention within +10 pts
-of the reference) is untouched.
-\emph{Disclosure of what was visible before this clarification.} Mistral-7B HAR-2cls
-per-arm aggregates had been computed and reported: abstention 0 in every arm (including
-the reference and both conflict arms), and pooled pred == gt rates per arm
-% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
-% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
-(conflict\_stats\_rand 45.5\%, conflict\_seq\_rand 52.0\%). Per-direction choice splits
-(per ground-truth class, i.e.\ which channel carried WALKING) had not yet been computed.
-\end{small}
+\section{Amendment A1 (decision)}\label{app:a1}
+\textbf{A1 (2026-11-03T23:55Z).} With reference (seq\_stats\_rand) abstention rate r, P1's
+``abstention >= 2x the consistent reference'' clause is read as conflict-arm abstention
+>= max(2r, 5 percentage points). The full text, including its disclosure of what was
+visible, is in \texttt{prereg/AMENDMENTS.md} (A1).
 
 \section{Operationalization notes [op]}\label{app:op}
 \begin{small}
