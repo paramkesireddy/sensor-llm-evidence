@@ -361,17 +361,20 @@ def render_descriptive(done: list, sha: str) -> str:
                      f"{ci(v['p_first'])} | {ci(v['p_last'])} | "
                      f"{pct(v['p_first_answered']['est'])} | {pct(v['p_last_answered']['est'])} | "
                      f"{pct(v['abstain'])} | {pct(v['p_gt_listed_first'])} |")
-    L += ["", "## HAR-2cls gtfirst_full vs randorder_full on actually-reordered items", "",
-          ("Items whose randorder_full order listed gt second (the rest are gt-first in both "
-           "arms). delta = acc(randorder) − acc(gtfirst), paired item bootstrap."), "",
-          ("| model | n reordered | n gt still first | acc gtfirst | acc randorder | "
-           "delta reordered [95% CI] | delta gt-still-first | delta all items |"),
-          "|---|---|---|---|---|---|---|---|"]
+    L += ["", "## HAR-2cls gtfirst_full vs randorder_full by subset", "",
+          ("randorder_full has two seeded coins (option order; example-body swap). `changed` = "
+           "rendered prompt differs from gtfirst_full; `gt moved` = gt listed second; "
+           "`identical` = byte-identical prompts (discordant = greedy predictions differ in "
+           "correctness, the only route by which they enter McNemar). delta = acc(randorder) − "
+           "acc(gtfirst), paired item bootstrap."), "",
+          ("| model | n changed | delta changed [95% CI] | n gt moved | delta gt moved [95% CI] | "
+           "n identical | identical discordant | delta identical | delta all |"),
+          "|---|---|---|---|---|---|---|---|---|"]
     for r, x in h2:
         v = x["descriptive"]["reorder_conditional"]
-        L.append(f"| {r.manifest['model']} | {v['n_reordered']} | {v['n_gt_still_first']} | "
-                 f"{pct(v['acc_a_reordered'])} | {pct(v['acc_b_reordered'])} | "
-                 f"{ci(v['delta_reordered'])} | {pct(v['delta_gt_still_first'])} | "
+        L.append(f"| {r.manifest['model']} | {v['changed']['n']} | {ci(v['changed']['delta'])} | "
+                 f"{v['gt_moved']['n']} | {ci(v['gt_moved']['delta'])} | {v['n_identical']} | "
+                 f"{v['n_identical_discordant']} | {pct(v['delta_identical'])} | "
                  f"{pct(v['delta_all'])} |")
     return "\n".join(L) + "\n"
 

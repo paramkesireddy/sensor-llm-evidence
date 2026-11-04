@@ -88,17 +88,20 @@ def test_swap_windows_one_entry_per_distinct_window_with_modal_label():
         assert minor["modal"] == C[(C.index(d) - 1) % 3]
 
 
-def test_reorder_conditional_restricts_to_items_where_gt_moved():
+def test_reorder_conditional_splits_changed_moved_and_identical():
     recs = []
     for gt, other in (("WALKING", "STANDING"), ("STANDING", "WALKING")):
         for i in range(10):
-            recs.append(_rec("gtfirst_full", gt, i, gt, {"order": [gt, other]}))
-            moved = i % 2 == 0
+            ga = _rec("gtfirst_full", gt, i, gt, {"order": [gt, other]})
+            ga["prompt_sha256"] = f"{gt}{i}"
+            moved, swapped = i % 2 == 0, i in (1, 3)
             order = [other, gt] if moved else [gt, other]
-            pred = other if moved and i < 6 else gt  # moved items: 3 of 5 wrong
-            recs.append(_rec("randorder_full", gt, i, pred, {"order": order}))
+            pred = other if (moved and i < 6) or i == 9 else gt  # i == 9: identical, discordant
+            rb = _rec("randorder_full", gt, i, pred, {"order": order})
+            rb["prompt_sha256"] = f"{gt}{i}" + ("x" if moved or swapped else "")
+            recs += [ga, rb]
     v = D.reorder_conditional(T.Paired(_run2(recs)))
-    assert (v["n_reordered"], v["n_gt_still_first"]) == (10, 10)
-    assert abs(v["delta_reordered"]["est"] - (-0.6)) < 1e-12
-    assert v["delta_gt_still_first"] == 0.0
-    assert abs(v["delta_all"] - (-0.3)) < 1e-12
+    assert v["gt_moved"]["n"] == 10 and abs(v["gt_moved"]["delta"]["est"] + 0.6) < 1e-12
+    assert v["changed"]["n"] == 14 and abs(v["changed"]["delta"]["est"] + 6 / 14) < 1e-12
+    assert (v["n_identical"], v["n_identical_discordant"]) == (6, 2)
+    assert abs(v["delta_all"] + 8 / 20) < 1e-12

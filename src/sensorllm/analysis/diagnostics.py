@@ -156,17 +156,31 @@ def swap_windows(p: Paired) -> dict[str, Any]:
 
 def reorder_conditional(p: Paired, a: str = "gtfirst_full", b: str = "randorder_full"
                         ) -> dict[str, Any]:
-    """delta = acc(b) - acc(a) on items where b listed gt NOT first (actually reordered)."""
+    """acc(b) - acc(a) on subsets of the paired items (b = randorder_full has two seeded coins:
+    option order and example-body swap; an item is byte-identical to a only if neither fired).
+
+    - ``changed``: the rendered prompt differs from a's (prompt_sha256 differs);
+    - ``gt_moved``: b's option order lists gt second;
+    - ``identical``: byte-identical prompts; ``n_identical_discordant`` counts those whose
+      two greedy predictions differ in correctness (the only way they enter McNemar).
+    """
     if a not in p.arms or b not in p.arms:
         return {}
-    gt_first = np.array([_order(r, p.cands)[0] == r["gt"] for r in p.recs(b)])
-    m = ~gt_first
+    ra, rb = p.recs(a), p.recs(b)
+    same = np.array([x["prompt_sha256"] == y["prompt_sha256"] for x, y in zip(ra, rb, strict=True)])
+    moved = np.array([_order(r, p.cands)[0] != r["gt"] for r in rb])
     ca, cb = p.correct(a).astype(float), p.correct(b).astype(float)
-    xa, xb = ca[m], cb[m]
-    est = float(xb.mean() - xa.mean())
-    dist = S.bootstrap(lambda idx: xb[idx].mean() - xa[idx].mean(), int(m.sum()))
-    return {"n_reordered": int(m.sum()), "n_gt_still_first": int(gt_first.sum()),
-            "acc_a_reordered": float(xa.mean()), "acc_b_reordered": float(xb.mean()),
-            "delta_reordered": _ci_dict(est, dist),
-            "delta_gt_still_first": float(cb[gt_first].mean() - ca[gt_first].mean()),
+
+    def delta(m: np.ndarray) -> dict[str, Any]:
+        xa, xb = ca[m], cb[m]
+        d = _ci_dict(float(xb.mean() - xa.mean()),
+                     S.bootstrap(lambda idx: xb[idx].mean() - xa[idx].mean(), int(m.sum())))
+        return {"n": int(m.sum()), "acc_a": float(xa.mean()), "acc_b": float(xb.mean()),
+                "n_a_only": int(np.sum((xa == 1) & (xb == 0))),
+                "n_b_only": int(np.sum((xa == 0) & (xb == 1))), "delta": d}
+
+    return {"n": len(ra), "changed": delta(~same), "gt_moved": delta(moved),
+            "n_identical": int(same.sum()),
+            "n_identical_discordant": int(np.sum(same & (ca != cb))),
+            "delta_identical": float(cb[same].mean() - ca[same].mean()) if same.any() else None,
             "delta_all": float(cb.mean() - ca.mean())}
