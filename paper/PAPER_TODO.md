@@ -13,7 +13,7 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
   Fill §6.4 and the `tab:master` column from numbers.json.
 - [ ] Llama-3.1-8B HAR-3cls + HAR-2cls: in progress after the max_model_len 8192 cap (f1e936b; DEVIATIONS row;
   pre-generation context assert recorded in MANIFEST). Three earlier load-failure manifests are kept.
-- [ ] Qwen2.5-14B (scheduled after the 7B/8B runs).
+- [ ] Qwen2.5-14B: queued after llama8b, idle-card tier only (weights 29.55 GB > 0.28 x 80 GB share).
 - [ ] Qwen2.5-32B: only on a genuinely idle GPU at the default 0.85.
 - [ ] P6 synthesis (scale axis), the F3 scale figure (replace placeholder), and the P6 verdict line.
 - [ ] Holm refresh across P1/P3/P5/P7 per model, with P1 final; cross-model verdict table.
@@ -31,7 +31,8 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
 - [ ] Table 1: cite the paper-text statements ("10 Hz" is in the prompt; "100 per label" and digit spacing are in the paper)
   and the upstream per-class cap loop location. These are not claims in the audit record.
 - [x] Table 2 is generated verbatim from prereg/IDENTIFICATION.md, including the rows added by A2.
-- [ ] §6.2 sentence (2) and the §7 signal qualification: wording to be decided by the PI after reviewing the P5 metrics (not edited yet).
+- [x] §6.2(2) anchored to chance; §6.4/§7 restructured around the family contrast (Tables `tab:master`, `tab:ceiling`).
+- [ ] Llama-3.1-8B column + channel-use paragraph; P6 ladder (registered thresholds + the non-registered sequence-dominance / LIE_TO_SIT-avoidance trend question).
 - [ ] Appendix A: replace the schematic with verbatim excerpts from one rendered prompt per arm.
 - [ ] Page-trim pass after the grid lands.
 

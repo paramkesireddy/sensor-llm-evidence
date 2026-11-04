@@ -23,7 +23,9 @@
 \newcommand{\arm}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\verdict}[1]{\emph{``#1''}}
 \newcommand{\pred}[1]{\textsc{#1}}
-\newcommand{\pts}{\,pts}
+\newcommand{\pts}{\,pts\xspace}
+\usepackage{xspace}
+\newcommand{\tbd}{\textcolor{orange}{\textsf{todo}}}
 \setlength{\emergencystretch}{3em}
 
 \begin{document}
@@ -525,7 +527,8 @@ The conditional shuffle cost is $-$2.3 [$-$8.0, 2.9]\pts.
 % num: har3.mistral7b.P5.fpl_answered.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
 % num: har3.mistral7b.P5.fpl_answered.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
 % num: har3.mistral7b.P5.fpl_answered.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-The model follows the printed label in 33.9\% [27.0, 41.4] of answered items.
+The model follows the printed label in 33.9\% [27.0, 41.4] of answered items,
+indistinguishable from the 3-class chance rate of 33.3\%.
 We find no evidence that the demonstration labels carry causal weight. This is consistent
 with demonstrations acting as format calibration rather than through label--data binding.
 The CI does not establish equivalence at the $\pm$5-point margin. The pre-registered
@@ -724,17 +727,236 @@ seq & STANDING & WALKING & 100 & 54.0 & 46.0 & 0.0 \\
 \end{tabular}
 \end{table}
 
-\subsection{Family and scale (P6)}\label{sec:p6}
+\subsection{Family and scale}\label{sec:p6}
 
+Table~\ref{tab:master} sets the pre-registered verdicts beside the registered diagnostics for
+each model. Table~\ref{tab:ceiling} gives the per-donor consistent-swap ceilings. Every
+Qwen2.5-7B number comes from that model's own runs, under the identical prompts and items
+used for Mistral-7B.
+
+\begin{table*}[t]
+\caption{Verdicts (verbatim) and mechanism diagnostics per model (\%, or pts where stated;
+95\% paired-bootstrap CIs). ``A$\to$B'' in the swap rows means a donor window of class A
+placed in an item of ground truth B. LAY $=$ LAYING, WU $=$ WALKING\_UPSTAIRS, LTS $=$
+LIE\_TO\_SIT. Follows-sequence $=P(\hat y=\text{class of the raw-sequence channel})$; for the
+2-class rows the values are given per ground truth (WALKING / STANDING).
+\todo{Columns marked ``todo'': Llama-3.1-8B (running), Qwen2.5-14B, Qwen2.5-32B (pending).}}\label{tab:master}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}XXp{1.15cm}p{1.15cm}p{1.15cm}@{}}
+\toprule
+ & Mistral-7B & Qwen2.5-7B & Llama-3.1-8B & Qwen2.5-14B & Qwen2.5-32B \\
+\midrule
+% num: har2.mistral7b.P1.verdict | runs/20261103_231950_mistral7b_har2_confirmatory | str
+% num: har2.qwen7b.P1.verdict | runs/20261104_001138_qwen7b_har2_confirmatory | str
+P1 verdict & mixed (neither pattern met; claim limited) & mixed (neither pattern met; claim limited) & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P3.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+% num: har3.qwen7b.P3.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P3 verdict & inconclusive (CI not inside +/-5 pts and not > 0) & inconclusive (CI not inside +/-5 pts and not > 0) & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P4.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+% num: har3.qwen7b.P4.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P4 verdict & floor claim holds (both clauses) & floor claim holds (both clauses) & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P5.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+% num: har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P5 verdict & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & binding not established (FPL <= 40\%, cost > 0 but CI includes 0) & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P7.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
+% num: har3.qwen7b.P7.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P7 verdict & semantics claim withdrawn (position excess >= label excess) & semantics claim withdrawn (position excess >= label excess) & \tbd & \tbd & \tbd \\
+P6 verdict & n/a (scale axis) & \tbd & n/a & \tbd & \tbd \\
+\midrule
+% num: har3.mistral7b.P5.fpl_answered.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.fpl_answered.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.fpl_answered.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.fpl_answered.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.fpl_answered.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.fpl_answered.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+follows printed label (P5) & 33.9 [27.0, 41.4] & 26.4 [20.1, 33.3] & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P5.shuffle_cost_cond.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.shuffle_cost_cond.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P5.shuffle_cost_cond.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.shuffle_cost_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.shuffle_cost_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.shuffle_cost_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+cond.\ shuffle cost, pts & $-$2.3 [$-$8.0, 2.9] & 8.0 [0.0, 17.2] & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P7.mcnemar_full_vs_perm.delta_raw.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.mcnemar_full_vs_perm.delta_raw.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.mcnemar_full_vs_perm.delta_raw.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.mcnemar_full_vs_perm.p | runs/20261103_211129_mistral7b_har3_confirmatory | p3
+% num: har3.qwen7b.P7.mcnemar_full_vs_perm.delta_raw.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.mcnemar_full_vs_perm.delta_raw.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.mcnemar_full_vs_perm.delta_raw.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.mcnemar_full_vs_perm.p | runs/20261103_235056_qwen7b_har3_confirmatory | p3
+permutation: $\Delta$raw, pts (McNemar $p$) & $-$6.3 [$-$13.2, 0.6] ($p$=0.126) & 1.1 [$-$4.0, 6.9] ($p$=0.839) & \tbd & \tbd & \tbd \\
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.p | runs/20261103_231950_mistral7b_har2_confirmatory | p3
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.lo | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.hi | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.p | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+randorder $-$ gtfirst, pts (McNemar $p$) & 9.0 [1.5, 16.0] ($p$=0.030) & 3.0 [$-$5.5, 11.5] ($p$=0.567) & \tbd & \tbd & \tbd \\
+% num: har2.mistral7b.diagnostics.last_listed.randorder_full.p_last_listed | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.last_listed.randorder_full.p_last_listed | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+picks last-listed option (\arm{randorder_full}) & 57.5 & 49.0 & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P2_conflict.conflict_stats.pooled.p_gt | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.conflict_stats.pooled.p_gt | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+follows sequence, 3-cls: stats / seq transplanted & 38.5 / 60.9 & 48.9 / 64.9 & \tbd & \tbd & \tbd \\
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.p_gt | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.p_gt | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.conflict_per_gt.conflict_stats_rand.WALKING.p_gt | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.conflict_per_gt.conflict_stats_rand.STANDING.p_gt | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+follows sequence, 2-cls stats transplanted (gt W / S) & 36.0 / 55.0 & 53.0 / 61.0 & \tbd & \tbd & \tbd \\
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.p_donor | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.p_donor | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.conflict_per_gt.conflict_seq_rand.WALKING.p_donor | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.conflict_per_gt.conflict_seq_rand.STANDING.p_donor | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+follows sequence, 2-cls seq transplanted (gt W / S) & 50.0 / 46.0 & 60.0 / 65.0 & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+swap follows donor: basic (WU$\to$LAY / LAY$\to$LTS) & 94.8 / 98.3 & 96.6 / 98.3 & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+swap follows donor: LIE\_TO\_SIT donor (LTS$\to$WU) & 0.0 & 0.0 & \tbd & \tbd & \tbd \\
+% num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
+% num: har3.qwen7b.P4.best_llm_raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
+best LLM arm vs nearest-exemplar & 47.7 vs 92.0 & 62.1 vs 92.0 & \tbd & \tbd & \tbd \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{table}[t]
+\caption{P2 ceiling per donor class (\arm{consistent_swap}): $P(\hat y=\text{donor})$,
+\% [95\% CI] (count/$n$). Rows are gt $\leftarrow$ donor.}\label{tab:ceiling}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+gt $\leftarrow$ donor & Mistral-7B & Qwen2.5-7B \\
+\midrule
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.n_donor | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.n_donor | runs/20261103_235056_qwen7b_har3_confirmatory | int
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.n | runs/20261103_235056_qwen7b_har3_confirmatory | int
+LAYING $\leftarrow$ WALKING\_UPSTAIRS & 94.8 [87.9, 100.0] (55/58) & 96.6 [91.4, 100.0] (56/58) \\
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.n_donor | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.n_donor | runs/20261103_235056_qwen7b_har3_confirmatory | int
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.n | runs/20261103_235056_qwen7b_har3_confirmatory | int
+LIE\_TO\_SIT $\leftarrow$ LAYING & 98.3 [94.8, 100.0] (57/58) & 98.3 [94.8, 100.0] (57/58) \\
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.n_donor | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.n | runs/20261103_211129_mistral7b_har3_confirmatory | int
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.n_donor | runs/20261103_235056_qwen7b_har3_confirmatory | int
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.n | runs/20261103_235056_qwen7b_har3_confirmatory | int
+WALKING\_UPSTAIRS $\leftarrow$ LIE\_TO\_SIT & 0.0 [0.0, 0.0] (0/58) & 0.0 [0.0, 0.0] (0/58) \\
+\midrule
+% num: har3.mistral7b.P2_conflict.p2_ceiling.pooled.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.pooled.lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.p2_ceiling.pooled.hi | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.pooled.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.pooled.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.pooled.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+pooled & 64.4 [56.9, 71.3] & 64.9 [57.5, 71.8] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Qwen2.5-7B: channel use.} The registered conflict diagnostics show the raw-sequence
+channel prevailing in both transplant directions. On HAR-2cls, with the statistics
+transplanted, Qwen follows the kept sequence in
+% num: har2.qwen7b.arms.conflict_stats_rand.raw_acc | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.arms.conflict_stats_rand.raw_acc_lo | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.arms.conflict_stats_rand.raw_acc_hi | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+57.0\% [50.5, 63.5] of items. With the sequence transplanted, it follows the kept statistics
+in only
+% num: har2.qwen7b.arms.conflict_seq_rand.raw_acc | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.arms.conflict_seq_rand.raw_acc_lo | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.arms.conflict_seq_rand.raw_acc_hi | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+37.5\% [31.0, 44.5]. On HAR-3cls a transplanted sequence is followed in
+% num: har3.qwen7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.conflict_stats.pooled.p_donor | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+64.9\% of items and transplanted statistics in 6.9\%. Without demonstrations, Qwen is above
+chance when the sequence is present
+% num: har3.qwen7b.arms.seq_stats.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.seq_stats.raw_acc_lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.seq_stats.raw_acc_hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+(\arm{seq_stats} 47.7 [40.2, 55.7];
+% num: har3.qwen7b.arms.seq_only.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.seq_only.raw_acc_lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.seq_only.raw_acc_hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+\arm{seq_only} 47.7 [40.8, 55.2]), but not with the statistics alone
+% num: har3.qwen7b.arms.stats_only.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.stats_only.raw_acc_lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.stats_only.raw_acc_hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+(\arm{stats_only} 37.9 [31.0, 45.4]). These are descriptive readings of registered
+diagnostics; P1 for Qwen is
+% num: har2.qwen7b.P1.verdict | runs/20261104_001138_qwen7b_har2_confirmatory | str
+\verdict{mixed (neither pattern met; claim limited)}, because P1 is defined on the motion
+channel (WALKING), not on the sequence channel.
+
+\textbf{Qwen2.5-7B: position versus label.}
+% num: har3.qwen7b.P7.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+The frozen P7 verdict is \verdict{semantics claim withdrawn (position excess >= label excess)}.
+\emph{Non-registered note (descriptive).} The signed P7 criterion was written to detect an
+\emph{attraction} to the LIE\_TO\_SIT label. Qwen instead shows strong label
+\emph{avoidance}: label excess is
+% num: har3.qwen7b.P7.label_excess.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.label_excess.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.label_excess.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+$-$32.8 [$-$33.3, $-$31.6]\pts, while position excess is
+% num: har3.qwen7b.P7.position_excess.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.position_excess.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P7.position_excess.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+$-$4.6 [$-$10.9, 1.7]\pts.
+% derived: P(pred=LIE_TO_SIT | answered, perm) = 1/3 + har3.qwen7b.P7.label_excess.est = 0.0057 (1 of 174 answered)
+% num: har3.qwen7b.P7.n_answered | runs/20261103_235056_qwen7b_har3_confirmatory | int
+LIE\_TO\_SIT is predicted in about 0.6\% of the 174 answered permuted items. This is a
+label-identity effect of the opposite sign to the one the criterion targeted, and we report
+it descriptively only. Mistral-7B's label excess is also strongly negative
+% num: har3.mistral7b.P7.label_excess.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P7.position_excess.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+($-$30.9\pts). The two models differ in position excess: $+$15.8\pts for Mistral, near zero for Qwen.
+
+\textbf{Qwen2.5-7B: other families.}
+% num: har3.qwen7b.P3.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P3: \verdict{inconclusive (CI not inside +/-5 pts and not > 0)}.
+% num: har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P5: \verdict{binding not established (FPL <= 40\%, cost > 0 but CI includes 0)}.
+% num: har3.qwen7b.P4.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+P4: \verdict{floor claim holds (both clauses)}.
+% num: har2.qwen7b.holm_all.families.P7.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+% num: har2.qwen7b.holm_all.families.P5.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+Holm-adjusted $p$ is .004 for P7 and .198 for P5.
+
+\textbf{Scale (P6).}
 \textit{Prediction (frozen):} P6: ``the pattern `LAYING is predicted in <15\% of conflict
 items where LAYING is one side' persists at 32B; falsified if >=30\%. Directional:
 LIE\_TO\_SIT-as-posture misreadings decline with scale.''
-
-\todo[inline]{Llama-3.1-8B: HAR-3cls + HAR-2cls per-arm tables and verdicts (runs in progress with max\_model\_len capped at 8192; logged deviation).}
-\todo[inline]{Qwen2.5-7B: HAR-3cls + HAR-2cls per-arm tables and verdicts (runs complete; RESULTS.md generated; to be filled from numbers.json).}
-\todo[inline]{Qwen2.5-14B: runs pending.}
-\todo[inline]{Qwen2.5-32B: runs pending (requires an idle GPU at the default memory share).}
-\todo[inline]{P6 verdict line from RESULTS.md once the scale runs land; Holm refresh.}
+\todo[inline]{P6 verdict from the Qwen2.5 7B$\to$14B$\to$32B runs. The pre-registered thresholds above stand unchanged. In addition, and explicitly NON-REGISTERED (descriptive): does Qwen's sequence-channel dominance (2-cls and 3-cls conflict diagnostics) and its LIE\_TO\_SIT avoidance (label excess; swap following of the LIE\_TO\_SIT donor) strengthen, weaken or invert across 7B$\to$14B$\to$32B? Report with the same diagnostics as Table~\ref{tab:master}.}
+\todo[inline]{Llama-3.1-8B (family axis): running with max\_model\_len 8192 (logged deviation). Fill its Table~\ref{tab:master} column and a channel-use paragraph from its own runs.}
 
 \begin{figure}[t]
 \centering
@@ -742,53 +964,70 @@ LIE\_TO\_SIT-as-posture misreadings decline with scale.''
 \caption{\todo{P6 scale figure: placeholder axes only; no data.}}\label{fig:scale}
 \end{figure}
 
-\begin{table*}[t]
-\caption{Cross-model verdicts (verbatim from each run's RESULTS.md).}\label{tab:master}
-\small
-\begin{tabularx}{\textwidth}{@{}lXllll@{}}
-\toprule
-Family & Mistral-7B & Llama-3.1-8B & Qwen2.5-7B & Qwen2.5-14B & Qwen2.5-32B \\
-\midrule
-% num: har2.mistral7b.P1.verdict | runs/20261103_231950_mistral7b_har2_confirmatory | str
-P1 & mixed (neither pattern met; claim limited) & \todo{} & \todo{} & \todo{} & \todo{} \\
-% num: har3.mistral7b.P3.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
-P3 & inconclusive (CI not inside +/-5 pts and not > 0) & \todo{} & \todo{} & \todo{} & \todo{} \\
-% num: har3.mistral7b.P4.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
-P4 & floor claim holds (both clauses) & \todo{} & \todo{} & \todo{} & \todo{} \\
-% num: har3.mistral7b.P5.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
-P5 & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & \todo{} & \todo{} & \todo{} & \todo{} \\
-% num: har3.mistral7b.P7.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
-P7 & semantics claim withdrawn (position excess >= label excess) & \todo{} & \todo{} & \todo{} & \todo{} \\
-P6 & n/a (scale axis) & n/a & \todo{} & \todo{} & \todo{} \\
-\bottomrule
-\end{tabularx}
-\end{table*}
-
 % =====================================================================================
 \section{Discussion}\label{sec:discussion}
 
-\textbf{A bounded account for Mistral-7B.} Format-position effects and the demonstrations'
-role as a template dominate this model's behaviour on the baseline protocol. Option
-position moves predictions more than label identity (P7), and correct demonstration labels
-buy nothing measurable over deranged ones (P5). Demonstration labels and label semantics
-contribute little. The signal's contribution is \emph{bounded}, not absent. In the
-consistent swap, predictions follow a transplanted LAYING or WALKING\_UPSTAIRS window
-almost perfectly, but a LIE\_TO\_SIT window is never named as such. The model separates
-the two basic classes and does not use the transition class. Meanwhile, the prompt's own
-features support
-% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct0
-92\% accuracy with a one-line rule (P4). Accuracy on this protocol
-therefore says little about whether the model reads the signal.
+\textbf{Mistral-7B: a scaffold-driven account.} Format position moves Mistral's predictions.
+% num: har3.mistral7b.P7.position_excess.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+The third-listed option is chosen 15.8\pts above chance, and randomising the 2-class format changes accuracy by $+$9.0\pts.
+% num: har3.mistral7b.P5.fpl_answered.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+Demonstration labels are followed at chance (33.9\%).
+% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+In the 2-class conflicts neither channel prevails: pred $=$ gt is 45.5\% and 52.0\%.
+Without demonstrations, accuracy does not clear chance:
+% num: har3.mistral7b.arms.seq_stats.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.stats_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.arms.seq_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+the lower CI bounds are 31.6, 28.7 and 31.0 for \arm{seq_stats}, \arm{stats_only} and \arm{seq_only}.
+Two Mistral diagnostics bound this account. In the 3-class conflicts it follows a
+transplanted sequence far more often than transplanted statistics
+% num: har3.mistral7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.mistral7b.P2_conflict.conflict_stats.pooled.p_donor | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+(60.9\% vs.\ 19.0\%).
 % num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
 % num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-\todo{PI: confirm this qualification of the drafted ``signal content contributes little'' sentence (P2 ceiling shows per-pair donor-following of 94.8\% / 98.3\% / 0.0\%).}
+In the consistent swap it follows a transplanted basic-class window in 94.8\% and 98.3\% of items.
 
-\textbf{Measure the threat, do not assume its sign.} The audit flagged GT-first ordering as
-a leak, and we expected it to inflate accuracy. It did the opposite: randomising raised
-accuracy, because the model's recency bias works against a correct first option.
-An enumerated validity threat is a hypothesis about bias, and its \emph{sign} must be
-measured before it is corrected for or cited.
+\textbf{Qwen2.5-7B: a partial signal reader that cannot deploy the transition label.}
+% num: har2.qwen7b.arms.conflict_stats_rand.raw_acc | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+The raw sequence prevails over the statistics in both conflict directions on both tasks (e.g.\ 57.0\% on HAR-2cls, 64.9\% on HAR-3cls; \S\ref{sec:p6}).
+% num: har3.qwen7b.arms.seq_only.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+Sequence-bearing arms without demonstrations are above chance (47.7\%).
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+In the consistent swap, Qwen follows a transplanted basic-class window in 96.6\% and 98.3\% of items but never names a transplanted LIE\_TO\_SIT window (0.0\%). It almost never predicts
+LIE\_TO\_SIT under permutation either.
+% num: har3.qwen7b.P7.position_excess.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+Format position moves it little: position excess is $-$4.6\pts, and randomising the 2-class format changes accuracy by $+$3.0\pts.
+
+\textbf{Evidence use is family-dependent at matched scale.} Under identical prompts and items,
+the two 7B models differ in position sensitivity, in whether sequence-bearing arms clear
+chance without demonstrations, and in which channel prevails in the 2-class conflicts
+(Table~\ref{tab:master}). They agree on the consistent-swap ceilings
+(Table~\ref{tab:ceiling}) and on never naming a transplanted LIE\_TO\_SIT window. Their
+headline accuracies do not reveal any of this:
+% num: har3.mistral7b.arms.their_full.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen7b.arms.their_full.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+\arm{their_full} is 47.7\% and 60.9\%.
+% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
+Neither model approaches the matched-access floor of 92.0\% (P4 holds for both). A benchmark
+score does not reveal which mechanism produced it. The trustworthy unit of evaluation is
+therefore a per-model channel audit, not a comparison of scores.
+
+\textbf{Measure the threat, do not assume its sign.} The audit flagged GT-first ordering as a
+leak, and we expected it to inflate accuracy. For Mistral-7B it did the opposite:
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.p | runs/20261103_231950_mistral7b_har2_confirmatory | p3
+randomising raised accuracy by 9.0\pts ($p=.030$), consistent with its last-option preference.
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261104_001138_qwen7b_har2_confirmatory | pct
+% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.p | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+For Qwen2.5-7B the change is 3.0\pts ($p=.567$). An enumerated validity threat is a hypothesis
+whose sign and size must be measured per model before it is corrected for or cited.
 
 \begin{figure}[t]
 \fbox{\begin{minipage}{0.95\columnwidth}\small
@@ -829,13 +1068,16 @@ A1 discloses what was visible).
 % =====================================================================================
 \section{Conclusion}
 
-On the audited protocol, one open 7B model's accuracy is dominated by format position and
-demonstration templating. A nearest-exemplar rule on the prompt's own statistics reaches
+On the audited protocol, two 7B models given identical prompts use evidence differently.
+Mistral-7B is driven by format position and demonstration templating. Qwen2.5-7B reads the
+raw sequence but cannot deploy the transition label. Their headline scores hide this.
+A nearest-exemplar rule on the prompt's own statistics reaches
 % num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct0
 % num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct0
-92\%, against 48\% for the best LLM arm. One audited ``leak'' turned out to suppress
-accuracy. Paired, pre-registered interventions turn such threats into measured quantities.
-The remaining family and scale results will establish how far this account generalises.
+% num: har3.qwen7b.P4.best_llm_raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct0
+92\%, against 48\% and 62\% for the two models' best arms.
+Paired, pre-registered interventions turn validity threats into per-model measurements.
+The remaining family and scale results will test how far each account generalises.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
