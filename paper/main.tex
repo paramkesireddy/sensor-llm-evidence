@@ -765,7 +765,7 @@ In 55 of the 200 pairs the \arm{randorder_full} render is byte-identical to the 
 % num: har2.qwen7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_001138_qwen7b_har2_confirmatory | int
 % num: har2.llama8b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_024657_llama8b_har2_confirmatory | int
 % num: har2.qwen14b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_141829_qwen14b_har2_confirmatory | int
-which happens in 8, 13, 4 and 15 of them (Mistral, Qwen-7B, Llama, Qwen-14B; \S\ref{sec:limits}).
+which happens in 8, 13, 4 and 15 of them (Mistral, Qwen-7B, Llama, Qwen-14B; \S\ref{sec:nondet}).
 % num: har2.mistral7b.descriptive.reorder_conditional.changed.delta.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
 % num: har2.mistral7b.descriptive.reorder_conditional.changed.delta.lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
 % num: har2.mistral7b.descriptive.reorder_conditional.changed.delta.hi | runs/20261103_231950_mistral7b_har2_confirmatory | pct
@@ -783,6 +783,7 @@ delta is about $200/145$, not 2, because \arm{randorder_full} flips two coins (o
 example position).
 % num: har2.qwen14b.descriptive.reorder_conditional.delta_identical | runs/20261104_141829_qwen14b_har2_confirmatory | pct
 For Qwen-14B the identical pairs alone differ by $-$12.7\pts, which offsets a positive effect on the differing pairs.
+This split is a reading against the measured noise floor of \S\ref{sec:nondet}.
 In the randomised arms (descriptive), Mistral picks the last-listed option in
 % num: har2.mistral7b.descriptive.option_position.randorder_full.p_last.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
 % num: har2.mistral7b.descriptive.option_position.randorder_full.p_last.lo | runs/20261103_231950_mistral7b_har2_confirmatory | pct
@@ -1365,27 +1366,48 @@ this study. The models are open-weight and at most 32B, the family/scale grid is
 pending, and all prompts come from one template family. \textbf{Instrument.} The parser
 is a heuristic. On some arms the first-mention diagnostic diverges from the parsed label
 often (per-run RESULTS.md), and its human calibration ($\kappa$) is pending.
-\textbf{Determinism.} Greedy decoding in vLLM is not guaranteed bitwise reproducible
-across hardware or batch composition, and we observe this. Prompts that were byte-identical
-across two arms of a run received different parsed answers in
+\textbf{Hypothesis provenance.} Our predictions were
+derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
+numbers are exploratory and are not reported as results. P1's reference arm and motion
+channel were defined by the PI after the aggregate per-arm table had been seen (amendment
+A1 discloses what was visible).
+
+\subsection{Measured decode nondeterminism}\label{sec:nondet}
+Pre-registration fixed greedy decoding (T=0) but stated no determinism assumption or
+check; this subsection is a post-hoc measurement. Each arm is one vLLM~0.33.0 batch with
+prefix caching on (the version default, as logged at engine start), and per-request
+scheduling within a batch is not recorded. In the 55 HAR-2cls pairs whose
+\arm{randorder_full} render is byte-identical to the GT-first one, the two arm batches
+% num: har2.mistral7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.qwen7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_001138_qwen7b_har2_confirmatory | int
+% num: har2.llama8b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_024657_llama8b_har2_confirmatory | int
+% num: har2.qwen14b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_141829_qwen14b_har2_confirmatory | int
+% derived: 8/55, 13/55, 4/55, 15/55 (n_identical = 55 in each har2 run)
+disagree in correctness on 8, 13, 4 and 15 pairs (14.5, 23.6, 7.3 and 27.3\%; Mistral,
+% num: har2.mistral7b.descriptive.reorder_conditional.identical.n_a_only | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.qwen7b.descriptive.reorder_conditional.identical.n_a_only | runs/20261104_001138_qwen7b_har2_confirmatory | int
+% num: har2.llama8b.descriptive.reorder_conditional.identical.n_a_only | runs/20261104_024657_llama8b_har2_confirmatory | int
+% num: har2.qwen14b.descriptive.reorder_conditional.identical.n_a_only | runs/20261104_141829_qwen14b_har2_confirmatory | int
+% num: har2.mistral7b.descriptive.reorder_conditional.identical.n_b_only | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.qwen7b.descriptive.reorder_conditional.identical.n_b_only | runs/20261104_001138_qwen7b_har2_confirmatory | int
+% num: har2.llama8b.descriptive.reorder_conditional.identical.n_b_only | runs/20261104_024657_llama8b_har2_confirmatory | int
+% num: har2.qwen14b.descriptive.reorder_conditional.identical.n_b_only | runs/20261104_141829_qwen14b_har2_confirmatory | int
+Qwen-7B, Llama, Qwen-14B), split GT-first-correct\,/\,randomised-correct as 2/6, 6/7, 3/1 and 11/4.
+% num: har2.mistral7b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261103_231950_mistral7b_har2_confirmatory | p3
+% num: har2.qwen7b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+% num: har2.llama8b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_024657_llama8b_har2_confirmatory | p3
+% num: har2.qwen14b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_141829_qwen14b_har2_confirmatory | p3
+No split departs from 1/2 (exact binomial $p=.289$, $1.000$, $.625$, $.118$).
+On HAR-3cls, prompts served byte-identically in two arms received different parsed
 % num: har3.mistral7b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261103_211129_mistral7b_har3_confirmatory | int
 % num: har3.qwen7b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261103_235056_qwen7b_har3_confirmatory | int
 % num: har3.llama8b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_021841_llama8b_har3_confirmatory | int
 % num: har3.qwen14b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_131516_qwen14b_har3_confirmatory | int
 % num: har3.llama8b.descriptive.identical_prompts.n_prompts_served_more_than_once | runs/20261104_021841_llama8b_har3_confirmatory | int
-1, 7, 6 and 6 of 34 such HAR-3cls prompts (Mistral, Qwen-7B, Llama, Qwen-14B) and in
-% num: har2.mistral7b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261103_231950_mistral7b_har2_confirmatory | int
-% num: har2.qwen7b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_001138_qwen7b_har2_confirmatory | int
-% num: har2.llama8b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_024657_llama8b_har2_confirmatory | int
-% num: har2.qwen14b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_141829_qwen14b_har2_confirmatory | int
-% num: har2.llama8b.descriptive.identical_prompts.n_prompts_served_more_than_once | runs/20261104_024657_llama8b_har2_confirmatory | int
-8, 13, 4 and 15 of 55 HAR-2cls prompts. The HAR-2cls cases are \arm{randorder_full} items whose
-seeded render equals the GT-first one, so part of each model's discordant pairs in that
-contrast is decoding noise rather than a format effect (\S\ref{sec:format}). \textbf{Hypothesis provenance.} Our predictions were
-derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
-numbers are exploratory and are not reported as results. P1's reference arm and motion
-channel were defined by the PI after the aggregate per-arm table had been seen (amendment
-A1 discloses what was visible).
+answers in 1, 7, 6 and 6 of 34.
+The paired tests operate on observed outcomes, so this noise enters McNemar and the
+bootstrap as discordance. A delta of a few points is therefore near the noise floor; where it
+is, we read it conditionally on the pairs whose prompts differ, as in \S\ref{sec:format}.
 
 % =====================================================================================
 \section{Conclusion}
