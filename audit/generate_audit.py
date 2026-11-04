@@ -38,6 +38,7 @@ class Claim:
     path: str | None = None  # restrict to this path (None = whole tree)
     after: int = 0  # lines of trailing context printed after each match
     before: int = 0  # lines of leading context printed before each match
+    if_missing: str = ""  # printed under a NOT FOUND result (what the paper relies on instead)
 
 
 CLAIMS = [
@@ -60,6 +61,9 @@ CLAIMS = [
     Claim("k", "ECG demonstration is the adjacent beat", "[-i-1]", "common/generate_prompt.py"),
     Claim("l", "replies are scored by a GPT judge", "def eval_by_gpt", "common/utils.py",
           after=12),
+    Claim("m", "per-class evaluation cap of 100 items", "min(100",
+          if_missing=("Paper Table 1 therefore cites this cap to the harness oracle tests "
+                      "(tests/test_protocol.py: n_eval = min(100, len - 2), MAX_EVAL = 100), not to an upstream file:line.")),
 ]
 
 
@@ -128,6 +132,8 @@ def render(url: str, sha: str, results: list[tuple[Claim, list]]) -> str:
                 f"Anchor `{c.anchor}` in `{c.path or '(whole tree)'}`.", ""]
         if not hits:
             out += ["**NOT FOUND — claim withdrawn pending recheck.**", ""]
+            if c.if_missing:
+                out += [c.if_missing, ""]
             continue
         out.append("~~~~")
         for f, n, txt, (pre, post) in hits[:MAX_SHOWN]:

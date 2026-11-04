@@ -339,7 +339,7 @@ def render_descriptive(done: list, sha: str) -> str:
           "|---|---|---|---|---|---|---|---|---|"]
     for r, x in h2:
         for arm, v in x["descriptive"]["option_position"].items():
-            L.append(f"| {r.manifest['model']} | {arm} | {v['n']} | {pct(v['p_first']['est'])} "
+            L.append(f"| {r.manifest['model']} | {arm} | {v['n']} | "
                      f"{ci(v['p_first'])} | {ci(v['p_last'])} | "
                      f"{pct(v['p_first_answered']['est'])} | {pct(v['p_last_answered']['est'])} | "
                      f"{pct(v['abstain'])} | {pct(v['p_gt_listed_first'])} |")

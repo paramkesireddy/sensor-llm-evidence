@@ -8,7 +8,7 @@ context) is the evidence, and each statement must be read against it.
 
 - upstream: `https://github.com/Morpheus-An/IoT-Agent.git`
 - commit: `1af61d1becdebfd9c32bc63f2c2943ffd9781c13` (HEAD verified after checkout)
-- generated: 2026-11-04T02:20:24+00:00
+- generated: 2026-11-04T11:52:50+00:00
 
 | claim | statement | anchor (fixed string) | scope | result |
 |---|---|---|---|---|
@@ -24,6 +24,7 @@ context) is the evidence, and each statement must be read against it.
 | (j) | hard-coded absolute paths | `/home/ant/RAG` | `(whole tree)` | 24 match(es): `common/read_data.py:53`, `common/read_data.py:154`, `common/read_data.py:165`, `common/read_data.py:167`, `common/read_data.py:168`, `common/read_data.py:169`, `common/read_data.py:170`, `common/read_data.py:171`, `common/read_data.py:174`, `common/read_data.py:178`, `common/read_data.py:179`, `common/read_data.py:183`, `common/read_data.py:184`, `common/read_data.py:185`, `common/read_data.py:186`, `common/read_data.py:190`, `common/read_data.py:193`, `common/read_data.py:196`, `common/read_data.py:199`, `common/read_data.py:227`, `common/read_data.py:292`, `common/read_data.py:308`, `common/read_data.py:348`, `common/read_data.py:349` |
 | (k) | ECG demonstration is the adjacent beat | `[-i-1]` | `common/generate_prompt.py` | 12 match(es): `common/generate_prompt.py:31`, `common/generate_prompt.py:32`, `common/generate_prompt.py:33`, `common/generate_prompt.py:35`, `common/generate_prompt.py:36`, `common/generate_prompt.py:37`, `common/generate_prompt.py:296`, `common/generate_prompt.py:297`, `common/generate_prompt.py:298`, `common/generate_prompt.py:299`, `common/generate_prompt.py:300`, `common/generate_prompt.py:301` |
 | (l) | replies are scored by a GPT judge | `def eval_by_gpt` | `common/utils.py` | 1 match(es): `common/utils.py:47` |
+| (m) | per-class evaluation cap of 100 items | `min(100` | `(whole tree)` | **NOT FOUND — claim withdrawn pending recheck** |
 
 ## (a) format_number returns the number's str() unchanged (digit spacing disabled)
 
@@ -226,4 +227,12 @@ common/utils.py:57-                 {"role": "system", "content": role_des},
 common/utils.py:58-                 {"role": "user", "content": an},
 common/utils.py:59-             ]
 ~~~~
+
+## (m) per-class evaluation cap of 100 items
+
+Anchor `min(100` in `(whole tree)`.
+
+**NOT FOUND — claim withdrawn pending recheck.**
+
+Paper Table 1 therefore cites this cap to the harness oracle tests (tests/test_protocol.py: n_eval = min(100, len - 2), MAX_EVAL = 100), not to an upstream file:line.
 
