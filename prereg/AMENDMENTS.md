@@ -24,3 +24,21 @@ and reported: abstention 0 in every arm (including the reference and both confli
 and pooled pred == gt rates per arm (conflict_stats_rand 45.5%, conflict_seq_rand 52.0%).
 Per-direction choice splits (per ground-truth class, i.e. which channel carried WALKING)
 had not yet been computed.
+
+## A2 — 2026-11-04T02:20Z — descriptive identification rows (documentation only)
+
+**What changes.** prereg/IDENTIFICATION.md gains rows for the registered arms that lacked an
+identification entry (their_full; demos_only / demos_only_heldout; demos_only_shuffled;
+seq_stats / stats_only / seq_only; conflict_stats / conflict_seq; consistent_swap;
+seq_stats_rand; conflict_stats_rand / conflict_seq_rand). The rows are appended under a
+heading that names this amendment; the rows frozen at v0-prereg are unchanged.
+
+**What does not change.** No prediction (P1–P7), decision rule, threshold, arm definition,
+item set or statistical-plan element is added, removed or altered. Each new row restates what
+the arm's frozen code does (sensorllm.runner ARMS, sensorllm.prompts.surgery, sensorllm.demos at
+the confirmatory run commits).
+
+**Disclosure of what was visible.** Written after the Mistral-7B HAR-3cls and HAR-2cls and
+Qwen2.5-7B HAR-3cls and HAR-2cls confirmatory runs completed and their RESULTS.md files were
+generated; Llama-3.1-8B HAR-3cls was running. Because the rows are descriptive and change no
+test, the visible results cannot affect any verdict through this amendment.
