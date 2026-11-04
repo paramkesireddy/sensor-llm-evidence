@@ -104,4 +104,7 @@ def test_reorder_conditional_splits_changed_moved_and_identical():
     assert v["gt_moved"]["n"] == 10 and abs(v["gt_moved"]["delta"]["est"] + 0.6) < 1e-12
     assert v["changed"]["n"] == 14 and abs(v["changed"]["delta"]["est"] + 6 / 14) < 1e-12
     assert (v["n_identical"], v["n_identical_discordant"]) == (6, 2)
+    # identical discordant: i == 9 (both gts), gtfirst correct, randorder wrong
+    assert (v["identical"]["n_a_only"], v["identical"]["n_b_only"]) == (2, 0)
+    assert abs(v["identical_direction_binom_p"] - 0.5) < 1e-12  # exact two-sided, 2 of 2
     assert abs(v["delta_all"] + 8 / 20) < 1e-12

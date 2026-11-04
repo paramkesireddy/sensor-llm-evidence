@@ -21,7 +21,8 @@ They exist to characterise the instrument and are reported as descriptive only.
   (donor class + exp/user): n items served it, modal parsed label, its count, all counts.
 - ``reorder_conditional``: gtfirst_full vs randorder_full restricted to the items whose
   randomized order actually moved gt out of first place, raw-accuracy delta with a paired
-  item-bootstrap CI, plus the size of the complementary gt-still-first subset.
+  item-bootstrap CI, plus the size of the complementary gt-still-first subset, and the
+  byte-identical pairs' discordance split by direction (exact binomial p).
 """
 
 from __future__ import annotations
@@ -163,7 +164,10 @@ def reorder_conditional(p: Paired, a: str = "gtfirst_full", b: str = "randorder_
     - ``changed``: the rendered prompt differs from a's (prompt_sha256 differs);
     - ``gt_moved``: b's option order lists gt second;
     - ``identical``: byte-identical prompts; ``n_identical_discordant`` counts those whose
-      two greedy predictions differ in correctness (the only way they enter McNemar).
+      two greedy predictions differ in correctness (the only way they enter McNemar);
+      ``identical`` splits them by direction (n_a_only / n_b_only) and
+      ``identical_direction_binom_p`` is the exact two-sided binomial p of that split
+      under p = 1/2 (sensorllm.stats.mcnemar restricted to the identical pairs).
     """
     if a not in p.arms or b not in p.arms:
         return {}
@@ -183,5 +187,8 @@ def reorder_conditional(p: Paired, a: str = "gtfirst_full", b: str = "randorder_
     return {"n": len(ra), "changed": delta(~same), "gt_moved": delta(moved),
             "n_identical": int(same.sum()),
             "n_identical_discordant": int(np.sum(same & (ca != cb))),
+            "identical": delta(same) if same.any() else None,
+            "identical_direction_binom_p": (S.mcnemar(ca[same] == 1, cb[same] == 1)[1]
+                                            if same.any() else None),
             "delta_identical": float(cb[same].mean() - ca[same].mean()) if same.any() else None,
             "delta_all": float(cb.mean() - ca.mean())}

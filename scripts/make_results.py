@@ -368,13 +368,16 @@ def render_descriptive(done: list, sha: str) -> str:
            "correctness, the only route by which they enter McNemar). delta = acc(randorder) − "
            "acc(gtfirst), paired item bootstrap."), "",
           ("| model | n changed | delta changed [95% CI] | n gt moved | delta gt moved [95% CI] | "
-           "n identical | identical discordant | delta identical | delta all |"),
-          "|---|---|---|---|---|---|---|---|---|"]
+           "n identical | identical discordant | of which gtfirst-only / randorder-only | "
+           "direction binom p | delta identical | delta all |"),
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r, x in h2:
         v = x["descriptive"]["reorder_conditional"]
         L.append(f"| {r.manifest['model']} | {v['changed']['n']} | {ci(v['changed']['delta'])} | "
                  f"{v['gt_moved']['n']} | {ci(v['gt_moved']['delta'])} | {v['n_identical']} | "
-                 f"{v['n_identical_discordant']} | {pct(v['delta_identical'])} | "
+                 f"{v['n_identical_discordant']} | {v['identical']['n_a_only']} / "
+                 f"{v['identical']['n_b_only']} | {v['identical_direction_binom_p']:.3f} | "
+                 f"{pct(v['delta_identical'])} | "
                  f"{pct(v['delta_all'])} |")
     return "\n".join(L) + "\n"
 
