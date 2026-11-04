@@ -1,0 +1,939 @@
+{
+  "accuracy_by_arm": {
+    "conflict_seq": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.4540229885057471,
+      "correct": 79,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "conflict_stats": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.4942528735632184,
+      "correct": 86,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "consistent_swap": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.6206896551724138,
+      "correct": 108,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "demos_only": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.5632183908045977,
+      "correct": 98,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "demos_only_heldout": {
+      "abstain": 2,
+      "abstention": 0.011494252873563218,
+      "accuracy": 0.5919540229885057,
+      "correct": 103,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "demos_only_shuffled": {
+      "abstain": 2,
+      "abstention": 0.011494252873563218,
+      "accuracy": 0.41954022988505746,
+      "correct": 73,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "seq_only": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.3850574712643678,
+      "correct": 67,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "seq_stats": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.47126436781609193,
+      "correct": 82,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "stats_only": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.3850574712643678,
+      "correct": 67,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "their_full": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.5344827586206896,
+      "correct": 93,
+      "n": 174,
+      "parse_errors": 0
+    },
+    "their_full_perm": {
+      "abstain": 0,
+      "abstention": 0.0,
+      "accuracy": 0.5517241379310345,
+      "correct": 96,
+      "n": 174,
+      "parse_errors": 0
+    }
+  },
+  "arms": [
+    "their_full",
+    "their_full_perm",
+    "demos_only",
+    "demos_only_heldout",
+    "demos_only_shuffled",
+    "seq_stats",
+    "stats_only",
+    "seq_only",
+    "conflict_stats",
+    "conflict_seq",
+    "consistent_swap"
+  ],
+  "citable": true,
+  "config_hashes": {
+    "model_cfg": "966cd8da6498eb9523801b61b43cab6940e9a11d05010adcf57f8e78fbcf44c6",
+    "task_cfg": "8995279ee378298b2b3fe52d400cfc8f040380791df913f8ae649ba20aa13b78"
+  },
+  "context_check": {
+    "headroom_tokens": 2082,
+    "max_model_len": 8192,
+    "max_new_tokens": 1024,
+    "max_prompt_tokens": 5086,
+    "n_prompts": 1914,
+    "ok": true
+  },
+  "cuda_visible_devices": "5",
+  "ended_at": "2026-11-04T02:46:52+00:00",
+  "engine_meta": {
+    "disable_log_stats": false,
+    "dtype": "bfloat16",
+    "gpu_memory_utilization": 0.28,
+    "gpu_name": "NVIDIA A100-SXM4-80GB",
+    "hf_id": "meta-llama/Llama-3.1-8B-Instruct",
+    "latency_source": "vllm RequestStateStats: last_token_ts - queued_ts (engine-core monotonic)",
+    "max_model_len": 8192,
+    "model_config": {
+      "dtype": "bfloat16",
+      "hf_id": "meta-llama/Llama-3.1-8B-Instruct",
+      "max_model_len": 8192,
+      "max_new_tokens": 1024,
+      "revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+      "temperature": 0.0
+    },
+    "python": "3.12.3",
+    "revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+    "torch": "2.14.0+cu130",
+    "transformers": "5.20.2",
+    "vllm": "0.33.0"
+  },
+  "git_dirty": false,
+  "git_sha": "f1e936b0bccd2f914aee32eab6458e9e8e783af2",
+  "hf_home": "/mnt/bst/a100/cs8050/cs8050-pkesire2/trust27/hf_cache",
+  "hostname": "a100",
+  "items": [
+    [
+      "LAYING",
+      1
+    ],
+    [
+      "LAYING",
+      2
+    ],
+    [
+      "LAYING",
+      3
+    ],
+    [
+      "LAYING",
+      4
+    ],
+    [
+      "LAYING",
+      5
+    ],
+    [
+      "LAYING",
+      6
+    ],
+    [
+      "LAYING",
+      7
+    ],
+    [
+      "LAYING",
+      8
+    ],
+    [
+      "LAYING",
+      9
+    ],
+    [
+      "LAYING",
+      10
+    ],
+    [
+      "LAYING",
+      11
+    ],
+    [
+      "LAYING",
+      12
+    ],
+    [
+      "LAYING",
+      13
+    ],
+    [
+      "LAYING",
+      14
+    ],
+    [
+      "LAYING",
+      15
+    ],
+    [
+      "LAYING",
+      16
+    ],
+    [
+      "LAYING",
+      17
+    ],
+    [
+      "LAYING",
+      18
+    ],
+    [
+      "LAYING",
+      19
+    ],
+    [
+      "LAYING",
+      20
+    ],
+    [
+      "LAYING",
+      21
+    ],
+    [
+      "LAYING",
+      22
+    ],
+    [
+      "LAYING",
+      23
+    ],
+    [
+      "LAYING",
+      24
+    ],
+    [
+      "LAYING",
+      25
+    ],
+    [
+      "LAYING",
+      26
+    ],
+    [
+      "LAYING",
+      27
+    ],
+    [
+      "LAYING",
+      28
+    ],
+    [
+      "LAYING",
+      29
+    ],
+    [
+      "LAYING",
+      30
+    ],
+    [
+      "LAYING",
+      31
+    ],
+    [
+      "LAYING",
+      32
+    ],
+    [
+      "LAYING",
+      33
+    ],
+    [
+      "LAYING",
+      34
+    ],
+    [
+      "LAYING",
+      35
+    ],
+    [
+      "LAYING",
+      36
+    ],
+    [
+      "LAYING",
+      37
+    ],
+    [
+      "LAYING",
+      38
+    ],
+    [
+      "LAYING",
+      39
+    ],
+    [
+      "LAYING",
+      40
+    ],
+    [
+      "LAYING",
+      41
+    ],
+    [
+      "LAYING",
+      42
+    ],
+    [
+      "LAYING",
+      43
+    ],
+    [
+      "LAYING",
+      44
+    ],
+    [
+      "LAYING",
+      45
+    ],
+    [
+      "LAYING",
+      46
+    ],
+    [
+      "LAYING",
+      47
+    ],
+    [
+      "LAYING",
+      48
+    ],
+    [
+      "LAYING",
+      49
+    ],
+    [
+      "LAYING",
+      50
+    ],
+    [
+      "LAYING",
+      51
+    ],
+    [
+      "LAYING",
+      52
+    ],
+    [
+      "LAYING",
+      53
+    ],
+    [
+      "LAYING",
+      54
+    ],
+    [
+      "LAYING",
+      55
+    ],
+    [
+      "LAYING",
+      56
+    ],
+    [
+      "LAYING",
+      57
+    ],
+    [
+      "LAYING",
+      58
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      1
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      2
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      3
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      4
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      5
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      6
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      7
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      8
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      9
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      10
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      11
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      12
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      13
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      14
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      15
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      16
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      17
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      18
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      19
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      20
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      21
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      22
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      23
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      24
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      25
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      26
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      27
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      28
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      29
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      30
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      31
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      32
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      33
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      34
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      35
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      36
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      37
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      38
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      39
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      40
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      41
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      42
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      43
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      44
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      45
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      46
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      47
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      48
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      49
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      50
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      51
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      52
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      53
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      54
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      55
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      56
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      57
+    ],
+    [
+      "WALKING_UPSTAIRS",
+      58
+    ],
+    [
+      "LIE_TO_SIT",
+      1
+    ],
+    [
+      "LIE_TO_SIT",
+      2
+    ],
+    [
+      "LIE_TO_SIT",
+      3
+    ],
+    [
+      "LIE_TO_SIT",
+      4
+    ],
+    [
+      "LIE_TO_SIT",
+      5
+    ],
+    [
+      "LIE_TO_SIT",
+      6
+    ],
+    [
+      "LIE_TO_SIT",
+      7
+    ],
+    [
+      "LIE_TO_SIT",
+      8
+    ],
+    [
+      "LIE_TO_SIT",
+      9
+    ],
+    [
+      "LIE_TO_SIT",
+      10
+    ],
+    [
+      "LIE_TO_SIT",
+      11
+    ],
+    [
+      "LIE_TO_SIT",
+      12
+    ],
+    [
+      "LIE_TO_SIT",
+      13
+    ],
+    [
+      "LIE_TO_SIT",
+      14
+    ],
+    [
+      "LIE_TO_SIT",
+      15
+    ],
+    [
+      "LIE_TO_SIT",
+      16
+    ],
+    [
+      "LIE_TO_SIT",
+      17
+    ],
+    [
+      "LIE_TO_SIT",
+      18
+    ],
+    [
+      "LIE_TO_SIT",
+      19
+    ],
+    [
+      "LIE_TO_SIT",
+      20
+    ],
+    [
+      "LIE_TO_SIT",
+      21
+    ],
+    [
+      "LIE_TO_SIT",
+      22
+    ],
+    [
+      "LIE_TO_SIT",
+      23
+    ],
+    [
+      "LIE_TO_SIT",
+      24
+    ],
+    [
+      "LIE_TO_SIT",
+      25
+    ],
+    [
+      "LIE_TO_SIT",
+      26
+    ],
+    [
+      "LIE_TO_SIT",
+      27
+    ],
+    [
+      "LIE_TO_SIT",
+      28
+    ],
+    [
+      "LIE_TO_SIT",
+      29
+    ],
+    [
+      "LIE_TO_SIT",
+      30
+    ],
+    [
+      "LIE_TO_SIT",
+      31
+    ],
+    [
+      "LIE_TO_SIT",
+      32
+    ],
+    [
+      "LIE_TO_SIT",
+      33
+    ],
+    [
+      "LIE_TO_SIT",
+      34
+    ],
+    [
+      "LIE_TO_SIT",
+      35
+    ],
+    [
+      "LIE_TO_SIT",
+      36
+    ],
+    [
+      "LIE_TO_SIT",
+      37
+    ],
+    [
+      "LIE_TO_SIT",
+      38
+    ],
+    [
+      "LIE_TO_SIT",
+      39
+    ],
+    [
+      "LIE_TO_SIT",
+      40
+    ],
+    [
+      "LIE_TO_SIT",
+      41
+    ],
+    [
+      "LIE_TO_SIT",
+      42
+    ],
+    [
+      "LIE_TO_SIT",
+      43
+    ],
+    [
+      "LIE_TO_SIT",
+      44
+    ],
+    [
+      "LIE_TO_SIT",
+      45
+    ],
+    [
+      "LIE_TO_SIT",
+      46
+    ],
+    [
+      "LIE_TO_SIT",
+      47
+    ],
+    [
+      "LIE_TO_SIT",
+      48
+    ],
+    [
+      "LIE_TO_SIT",
+      49
+    ],
+    [
+      "LIE_TO_SIT",
+      50
+    ],
+    [
+      "LIE_TO_SIT",
+      51
+    ],
+    [
+      "LIE_TO_SIT",
+      52
+    ],
+    [
+      "LIE_TO_SIT",
+      53
+    ],
+    [
+      "LIE_TO_SIT",
+      54
+    ],
+    [
+      "LIE_TO_SIT",
+      55
+    ],
+    [
+      "LIE_TO_SIT",
+      56
+    ],
+    [
+      "LIE_TO_SIT",
+      57
+    ],
+    [
+      "LIE_TO_SIT",
+      58
+    ]
+  ],
+  "model": "llama8b",
+  "model_cfg": "configs/models/llama8b.yaml",
+  "n_jobs": 1914,
+  "n_records": 1914,
+  "results_sha256": "df2218477db5915973229e70af21ad3ba4ddfb58a29c9b73503b43b768d2086e",
+  "run_type": "confirmatory",
+  "sessions": [
+    {
+      "arms": {
+        "conflict_seq": {
+          "n_jobs": 174,
+          "wall_s": 59.70372767560184
+        },
+        "conflict_stats": {
+          "n_jobs": 174,
+          "wall_s": 81.0340082719922
+        },
+        "consistent_swap": {
+          "n_jobs": 174,
+          "wall_s": 21.060443836264312
+        },
+        "demos_only": {
+          "n_jobs": 174,
+          "wall_s": 178.97330129984766
+        },
+        "demos_only_heldout": {
+          "n_jobs": 174,
+          "wall_s": 242.52737892232835
+        },
+        "demos_only_shuffled": {
+          "n_jobs": 174,
+          "wall_s": 193.71078997291625
+        },
+        "seq_only": {
+          "n_jobs": 174,
+          "wall_s": 77.32030673790723
+        },
+        "seq_stats": {
+          "n_jobs": 174,
+          "wall_s": 78.20069550536573
+        },
+        "stats_only": {
+          "n_jobs": 174,
+          "wall_s": 43.11283834837377
+        },
+        "their_full": {
+          "n_jobs": 174,
+          "wall_s": 276.49031932186335
+        },
+        "their_full_perm": {
+          "n_jobs": 174,
+          "wall_s": 315.3152974713594
+        }
+      },
+      "context_check": {
+        "headroom_tokens": 2082,
+        "max_model_len": 8192,
+        "max_new_tokens": 1024,
+        "max_prompt_tokens": 5086,
+        "n_prompts": 1914,
+        "ok": true
+      },
+      "ended_at": "2026-11-04T02:46:52+00:00",
+      "engine_meta": {
+        "disable_log_stats": false,
+        "dtype": "bfloat16",
+        "gpu_memory_utilization": 0.28,
+        "gpu_name": "NVIDIA A100-SXM4-80GB",
+        "hf_id": "meta-llama/Llama-3.1-8B-Instruct",
+        "latency_source": "vllm RequestStateStats: last_token_ts - queued_ts (engine-core monotonic)",
+        "max_model_len": 8192,
+        "model_config": {
+          "dtype": "bfloat16",
+          "hf_id": "meta-llama/Llama-3.1-8B-Instruct",
+          "max_model_len": 8192,
+          "max_new_tokens": 1024,
+          "revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+          "temperature": 0.0
+        },
+        "python": "3.12.3",
+        "revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+        "torch": "2.14.0+cu130",
+        "transformers": "5.20.2",
+        "vllm": "0.33.0"
+      },
+      "gen_wall_s": 1567.44910736382,
+      "load_s": 105.38441605959088,
+      "n_todo": 1914,
+      "started_at": "2026-11-04T02:18:41+00:00"
+    }
+  ],
+  "started_at": "2026-11-04T02:18:41+00:00",
+  "status": "complete",
+  "task": "har3",
+  "task_cfg": "configs/tasks/har3.yaml"
+}
