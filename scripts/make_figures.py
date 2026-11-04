@@ -77,7 +77,7 @@ def f1(N: Numbers, out: Path):
     ax.set_xlabel("raw accuracy, % (95% paired-bootstrap CI)")
     _style(ax)
     fig.tight_layout(pad=0.3)
-    fig.savefig(out / "f1_har3_arms.pdf", metadata={"Subject": N.subject(),
+    fig.savefig(out / "f1_har3_arms.pdf", metadata={"CreationDate": None, "Subject": N.subject(),
                                                      "Title": "F1 har3 per-arm accuracy"})
     plt.close(fig)
 
@@ -102,7 +102,7 @@ def f2(N: Numbers, out: Path):
     ax.set_xlabel("raw accuracy, % (95% paired-bootstrap CI)")
     _style(ax)
     fig.tight_layout(pad=0.3)
-    fig.savefig(out / "f2_har2_order.pdf", metadata={"Subject": N.subject(),
+    fig.savefig(out / "f2_har2_order.pdf", metadata={"CreationDate": None, "Subject": N.subject(),
                                                       "Title": "F2 har2 option order"})
     plt.close(fig)
 
@@ -118,7 +118,7 @@ def f3(out: Path):
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout(pad=0.3)
     fig.savefig(out / "f3_scale_placeholder.pdf",
-                metadata={"Subject": "placeholder; no numbers", "Title": "F3 placeholder"})
+                metadata={"CreationDate": None, "Subject": "placeholder; no numbers", "Title": "F3 placeholder"})
     plt.close(fig)
 
 
