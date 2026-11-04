@@ -75,3 +75,30 @@ def test_donor_lengths_reports_each_distinct_donor_and_class_median():
     assert out["LAYING"]["class_median_length"] == 20
     assert out["LAYING"]["donors"] == {"exp1_user1": {"length": 10, "prompt_sha256": "LAYING-1"},
                                        "exp3_user2": {"length": 20, "prompt_sha256": "LAYING-3"}}
+
+
+def test_swap_windows_one_entry_per_distinct_window_with_modal_label():
+    out = D.swap_windows(T.Paired(_run(_swap_records())))
+    assert len(out) == 6
+    for d in C:
+        major = out[f"{D.ABBR[d]}_exp1_user1"]
+        minor = out[f"{D.ABBR[d]}_exp3_user2"]
+        assert (major["n"], major["modal"], major["n_modal"]) == (8, d, 8)
+        assert (minor["n"], minor["n_modal"], minor["n_labels"]) == (2, 2, 1)
+        assert minor["modal"] == C[(C.index(d) - 1) % 3]
+
+
+def test_reorder_conditional_restricts_to_items_where_gt_moved():
+    recs = []
+    for gt, other in (("WALKING", "STANDING"), ("STANDING", "WALKING")):
+        for i in range(10):
+            recs.append(_rec("gtfirst_full", gt, i, gt, {"order": [gt, other]}))
+            moved = i % 2 == 0
+            order = [other, gt] if moved else [gt, other]
+            pred = other if moved and i < 6 else gt  # moved items: 3 of 5 wrong
+            recs.append(_rec("randorder_full", gt, i, pred, {"order": order}))
+    v = D.reorder_conditional(T.Paired(_run2(recs)))
+    assert (v["n_reordered"], v["n_gt_still_first"]) == (10, 10)
+    assert abs(v["delta_reordered"]["est"] - (-0.6)) < 1e-12
+    assert v["delta_gt_still_first"] == 0.0
+    assert abs(v["delta_all"] - (-0.3)) < 1e-12

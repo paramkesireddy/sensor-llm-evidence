@@ -49,7 +49,8 @@ def analyse_har3(run: T.Run, classical: T.Run | None) -> dict[str, Any]:
     res["descriptive"] = {  # NOT pre-registered (sensorllm.analysis.diagnostics)
         "consistent_swap_by_donor": D.consistent_swap_by_donor(p),
         "donor_lengths": D.donor_lengths(p, _hapt(), _label2id()),
-        "identical_prompts": D.identical_prompt_disagreement(run.records)}
+        "identical_prompts": D.identical_prompt_disagreement(run.records),
+        "swap_windows": D.swap_windows(p)}
     return res
 
 
@@ -84,7 +85,8 @@ def analyse_har2(run: T.Run) -> dict[str, Any]:
     return {"arms": {r["arm"]: r for r in T.arm_table(p)}, "P1": T.p1(p),
             "diagnostics": T.har2_diagnostics(p), "parser_diagnostic": T.parser_diagnostic(p),
             "descriptive": {"option_position": D.option_position(p),  # NOT pre-registered
-                            "identical_prompts": D.identical_prompt_disagreement(run.records)}}
+                            "identical_prompts": D.identical_prompt_disagreement(run.records),
+                            "reorder_conditional": D.reorder_conditional(p)}}
 
 
 # ------------------------------------------------------------------------- rendering
@@ -314,6 +316,22 @@ def render_descriptive(done: list, sha: str) -> str:
                      f"{ci(v['p_third'])} | {pct(v['abstain'])} | {per} |")
         L.append("")
     if h3:
+        wins = sorted({k for _, x in h3 for k in x["descriptive"]["swap_windows"]},
+                      key=lambda k: (list(D.ABBR.values()).index(k.split("_")[0]), k))
+        L += ["## consistent_swap window labelings (AMENDMENTS A3)", "",
+              ("One row per distinct donor window; cell = modal parsed label (n_modal/n served). "
+               "n is the number of items that received that window."), "",
+              "| window | " + " | ".join(r.manifest["model"] for r, _ in h3) + " |",
+              "|---|" + "---|" * len(h3)]
+        for k in wins:
+            cells = []
+            for _, x in h3:
+                w = x["descriptive"]["swap_windows"].get(k)
+                cells.append("—" if w is None else
+                             f"{w['modal']} {w['n_modal']}/{w['n']}"
+                             + ("" if w["n_labels"] == 1 else f" ({w['preds']})"))
+            L.append(f"| {k} | " + " | ".join(cells) + " |")
+        L.append("")
         lens = h3[0][1]["descriptive"]["donor_lengths"]
         L += ["## Donor segment lengths (samples per printed sequence line)", "",
               "| class | class median | class min–max | n segments | donor segments |",
@@ -343,6 +361,18 @@ def render_descriptive(done: list, sha: str) -> str:
                      f"{ci(v['p_first'])} | {ci(v['p_last'])} | "
                      f"{pct(v['p_first_answered']['est'])} | {pct(v['p_last_answered']['est'])} | "
                      f"{pct(v['abstain'])} | {pct(v['p_gt_listed_first'])} |")
+    L += ["", "## HAR-2cls gtfirst_full vs randorder_full on actually-reordered items", "",
+          ("Items whose randorder_full order listed gt second (the rest are gt-first in both "
+           "arms). delta = acc(randorder) − acc(gtfirst), paired item bootstrap."), "",
+          ("| model | n reordered | n gt still first | acc gtfirst | acc randorder | "
+           "delta reordered [95% CI] | delta gt-still-first | delta all items |"),
+          "|---|---|---|---|---|---|---|---|"]
+    for r, x in h2:
+        v = x["descriptive"]["reorder_conditional"]
+        L.append(f"| {r.manifest['model']} | {v['n_reordered']} | {v['n_gt_still_first']} | "
+                 f"{pct(v['acc_a_reordered'])} | {pct(v['acc_b_reordered'])} | "
+                 f"{ci(v['delta_reordered'])} | {pct(v['delta_gt_still_first'])} | "
+                 f"{pct(v['delta_all'])} |")
     return "\n".join(L) + "\n"
 
 

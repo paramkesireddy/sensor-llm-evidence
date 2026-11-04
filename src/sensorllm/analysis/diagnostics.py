@@ -17,6 +17,11 @@ They exist to characterise the instrument and are reported as descriptive only.
   parsed prediction under greedy decoding.
 - ``option_position``: for randomized 2-cls arms, P(pred == first-listed option) and
   P(pred == last-listed option), over all items and over answered items, with CIs.
+- ``swap_windows`` (AMENDMENTS A3): one entry per distinct consistent_swap donor window
+  (donor class + exp/user): n items served it, modal parsed label, its count, all counts.
+- ``reorder_conditional``: gtfirst_full vs randorder_full restricted to the items whose
+  randomized order actually moved gt out of first place, raw-accuracy delta with a paired
+  item-bootstrap CI, plus the size of the complementary gt-still-first subset.
 """
 
 from __future__ import annotations
@@ -130,3 +135,38 @@ def option_position(p: Paired) -> dict[str, Any]:
             "p_gt_listed_first": float(gt_first.mean()),
         }
     return out
+
+
+ABBR = {"LAYING": "LAY", "WALKING_UPSTAIRS": "WU", "LIE_TO_SIT": "LTS"}
+
+
+def swap_windows(p: Paired) -> dict[str, Any]:
+    """Per distinct consistent_swap window: modal label (ties broken alphabetically)."""
+    out: dict[str, Any] = {}
+    for d, v in consistent_swap_by_donor(p).items():
+        for e in v["by_prompt"].values():
+            key = f"{ABBR.get(d, d)}_exp{e['donor_src']['exp']}_user{e['donor_src']['user']}"
+            if key in out:
+                raise ValueError(f"window {key} served under two prompt hashes")
+            modal = min(e["preds"].items(), key=lambda kv: (-kv[1], kv[0]))
+            out[key] = {"donor": d, "n": e["n"], "modal": modal[0], "n_modal": modal[1],
+                        "n_labels": len(e["preds"]), "preds": e["preds"]}
+    return out
+
+
+def reorder_conditional(p: Paired, a: str = "gtfirst_full", b: str = "randorder_full"
+                        ) -> dict[str, Any]:
+    """delta = acc(b) - acc(a) on items where b listed gt NOT first (actually reordered)."""
+    if a not in p.arms or b not in p.arms:
+        return {}
+    gt_first = np.array([_order(r, p.cands)[0] == r["gt"] for r in p.recs(b)])
+    m = ~gt_first
+    ca, cb = p.correct(a).astype(float), p.correct(b).astype(float)
+    xa, xb = ca[m], cb[m]
+    est = float(xb.mean() - xa.mean())
+    dist = S.bootstrap(lambda idx: xb[idx].mean() - xa[idx].mean(), int(m.sum()))
+    return {"n_reordered": int(m.sum()), "n_gt_still_first": int(gt_first.sum()),
+            "acc_a_reordered": float(xa.mean()), "acc_b_reordered": float(xb.mean()),
+            "delta_reordered": _ci_dict(est, dist),
+            "delta_gt_still_first": float(cb[gt_first].mean() - ca[gt_first].mean()),
+            "delta_all": float(cb.mean() - ca.mean())}
