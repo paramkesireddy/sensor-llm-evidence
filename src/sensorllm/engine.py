@@ -23,6 +23,15 @@ generation the runner calls ``Engine.context_check`` on every prompt of the run,
 exactly as sent; unless max(prompt_tokens) + max_new_tokens < max_model_len (the engine's
 effective value) the run aborts with ``ContextLengthError`` and nothing is generated, so no
 reply can ever be truncated by the cap.
+
+Engine settings (MANIFEST ``engine_settings``, additive; added before the Qwen2.5-32B runs,
+audit/DEVIATIONS.md): the exact kwargs passed to ``vllm.LLM``, the values vLLM actually
+resolved for the settings that can change outputs or batching (prefix caching, KV-cache
+block size and dtype, max_model_len, gpu_memory_utilization, dtype, engine seed, scheduler
+limits, chunked prefill, async scheduling, parallelism), and the per-request
+``SamplingParams`` (greedy; no per-request seed). Read from ``LLM.llm_engine.vllm_config``
+(vLLM 0.33.0); a missing field raises instead of being recorded as absent. Runs before this
+field have their engine-start config lines preserved in audit/ENGINE_STARTLINES.md.
 """
 
 from __future__ import annotations
@@ -67,6 +76,41 @@ class ModelConfig:
 
 class ContextLengthError(RuntimeError):
     """A prompt plus max_new_tokens would not fit in the engine's max_model_len."""
+
+
+_RESOLVED = (  # (key in engine_settings.resolved, vllm_config section, attribute)
+    ("enable_prefix_caching", "cache_config", "enable_prefix_caching"),
+    ("prefix_caching_hash_algo", "cache_config", "prefix_caching_hash_algo"),
+    ("block_size", "cache_config", "block_size"),
+    ("kv_cache_dtype", "cache_config", "cache_dtype"),
+    ("gpu_memory_utilization", "cache_config", "gpu_memory_utilization"),
+    ("max_model_len", "model_config", "max_model_len"),
+    ("dtype", "model_config", "dtype"),
+    ("model_seed", "model_config", "seed"),
+    ("revision", "model_config", "revision"),
+    ("tokenizer_revision", "model_config", "tokenizer_revision"),
+    ("enforce_eager", "model_config", "enforce_eager"),
+    ("max_num_seqs", "scheduler_config", "max_num_seqs"),
+    ("max_num_batched_tokens", "scheduler_config", "max_num_batched_tokens"),
+    ("enable_chunked_prefill", "scheduler_config", "enable_chunked_prefill"),
+    ("async_scheduling", "scheduler_config", "async_scheduling"),
+    ("tensor_parallel_size", "parallel_config", "tensor_parallel_size"),
+    ("pipeline_parallel_size", "parallel_config", "pipeline_parallel_size"),
+)
+
+
+def _jsonable(v: Any) -> Any:
+    return v if v is None or isinstance(v, bool | int | float | str) else str(v)
+
+
+def engine_settings_from(constructor_args: dict[str, Any], vllm_config: Any,
+                         sampling: dict[str, Any], vllm_version: str) -> dict[str, Any]:
+    """MANIFEST ``engine_settings``: constructor kwargs + resolved vLLM values + sampling."""
+    resolved = {k: _jsonable(getattr(getattr(vllm_config, sec), attr)) for k, sec, attr in _RESOLVED}
+    return {"vllm_version": vllm_version,
+            "constructor_args": {k: _jsonable(v) for k, v in constructor_args.items()},
+            "resolved": resolved,
+            "sampling": {k: _jsonable(v) for k, v in sampling.items()}}
 
 
 def context_check(prompt_lens: Sequence[int], max_new_tokens: int, max_model_len: int) -> dict:
@@ -138,7 +182,7 @@ class Engine:
 
         self.config = config
         self.gpu_memory_utilization = gpu_memory_utilization or GPU_MEMORY_UTILIZATION
-        self.llm = LLM(
+        self.constructor_args: dict[str, Any] = dict(
             model=config.hf_id,
             revision=config.revision,
             tokenizer_revision=config.revision,
@@ -147,6 +191,7 @@ class Engine:
             disable_log_stats=False,  # needed for RequestOutput.metrics (latency)
             **({"max_model_len": config.max_model_len} if config.max_model_len else {}),
         )
+        self.llm = LLM(**self.constructor_args)
         self.tokenizer = self.llm.get_tokenizer()
 
     def chat_token_ids(self, prompt: str) -> list[int]:
@@ -175,12 +220,24 @@ class Engine:
         from vllm import SamplingParams
         from vllm.inputs import TokensPrompt
 
-        sp = SamplingParams(temperature=0.0, max_tokens=self.config.max_new_tokens)
+        sp = SamplingParams(**self.sampling_args)
         inputs = [TokensPrompt(prompt_token_ids=self.chat_token_ids(p)) for p in prompts]
         outs = self.llm.generate(inputs, sp, use_tqdm=False)
         if len(outs) != len(prompts):
             raise RuntimeError(f"vLLM returned {len(outs)} outputs for {len(prompts)} prompts")
         return [(o.outputs[0].text, request_latency_s(o.metrics)) for o in outs]
+
+    @property
+    def sampling_args(self) -> dict[str, Any]:
+        """Per-request SamplingParams kwargs (greedy; seed unset, so no per-request seed)."""
+        return {"temperature": 0.0, "max_tokens": self.config.max_new_tokens, "seed": None}
+
+    def engine_settings(self) -> dict[str, Any]:
+        """MANIFEST ``engine_settings`` (see module docstring)."""
+        import vllm
+
+        return engine_settings_from(self.constructor_args, self.llm.llm_engine.vllm_config,
+                                    self.sampling_args, vllm.__version__)
 
     def engine_meta(self) -> dict[str, Any]:
         """Versions and hardware needed to reproduce a run."""

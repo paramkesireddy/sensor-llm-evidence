@@ -413,6 +413,10 @@ def _execute(
     meta = engine.engine_meta()
     manifest.setdefault("engine_meta", meta)
     session["engine_meta"] = meta
+    if hasattr(engine, "engine_settings"):  # additive (audit/DEVIATIONS.md, before 32B runs)
+        settings = engine.engine_settings()
+        manifest.setdefault("engine_settings", settings)
+        session["engine_settings"] = settings
     jobs_by_arm = {a: build_jobs(data, [a], todo_items[a], cands) for a in arms if todo_items[a]}
     # Pre-generation context assert (engine.context_check): every prompt of this session,
     # tokenized as sent, must satisfy max(prompt) + max_new_tokens < max_model_len; the

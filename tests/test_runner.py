@@ -11,7 +11,13 @@ from types import SimpleNamespace
 import pytest
 
 import sensorllm.runner as R
-from sensorllm.engine import ContextLengthError, context_check, load_model_config, request_latency_s
+from sensorllm.engine import (
+    ContextLengthError,
+    context_check,
+    engine_settings_from,
+    load_model_config,
+    request_latency_s,
+)
 
 MODEL_CFG = Path("configs/models/mistral7b.yaml")
 TASK_CFG = Path("configs/tasks/har3.yaml")
@@ -32,6 +38,11 @@ class FakeEngine:
 
     def engine_meta(self):
         return {"fake": True}
+
+
+class FakeSettingsEngine(FakeEngine):
+    def engine_settings(self):
+        return {"fake_settings": True}
 
 
 class FakeTimedEngine(FakeEngine):
@@ -175,3 +186,48 @@ def test_context_check_recorded_in_manifest_when_ok(tmp_path):
     assert m["status"] == "complete"
     assert m["context_check"]["ok"] is True
     assert m["context_check"]["n_prompts"] == len(ITEMS)
+
+
+@needs_data
+def test_engine_settings_recorded_when_engine_provides_them(tmp_path):
+    _run(tmp_path, lambda *_: FakeSettingsEngine())
+    m = _manifest(tmp_path)
+    assert m["engine_settings"] == {"fake_settings": True}
+    assert m["sessions"][-1]["engine_settings"] == {"fake_settings": True}
+
+
+@needs_data
+def test_engine_settings_absent_for_engines_without_them(tmp_path):
+    _run(tmp_path, lambda *_: FakeEngine())
+    assert "engine_settings" not in _manifest(tmp_path)
+
+
+def test_engine_settings_from_resolved_vllm_config():
+    ns = SimpleNamespace
+    vc = ns(
+        model_config=ns(max_model_len=8192, dtype="torch.bfloat16", seed=0, revision="r" * 40,
+                        tokenizer_revision="r" * 40, enforce_eager=False),
+        cache_config=ns(enable_prefix_caching=True, gpu_memory_utilization=0.5, block_size=16,
+                        cache_dtype="auto", prefix_caching_hash_algo="sha256"),
+        scheduler_config=ns(max_num_seqs=256, max_num_batched_tokens=8192,
+                            enable_chunked_prefill=True, async_scheduling=None),
+        parallel_config=ns(tensor_parallel_size=1, pipeline_parallel_size=1),
+    )
+    ctor = {"model": "m", "gpu_memory_utilization": 0.5}
+    s = engine_settings_from(ctor, vc, {"temperature": 0.0, "max_tokens": 1024, "seed": None},
+                             "0.33.0")
+    assert s["vllm_version"] == "0.33.0"
+    assert s["constructor_args"] == ctor
+    r = s["resolved"]
+    assert r["enable_prefix_caching"] is True and r["max_model_len"] == 8192
+    assert r["gpu_memory_utilization"] == 0.5 and r["dtype"] == "torch.bfloat16"
+    assert r["model_seed"] == 0 and r["max_num_seqs"] == 256
+    assert s["sampling"] == {"temperature": 0.0, "max_tokens": 1024, "seed": None}
+    json.dumps(s)  # must be JSON-serialisable
+
+
+def test_engine_settings_from_fails_loudly_on_missing_field():
+    ns = SimpleNamespace
+    vc = ns(model_config=ns(), cache_config=ns(), scheduler_config=ns(), parallel_config=ns())
+    with pytest.raises(AttributeError):
+        engine_settings_from({}, vc, {}, "0.33.0")
