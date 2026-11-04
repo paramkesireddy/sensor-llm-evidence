@@ -42,3 +42,35 @@ the confirmatory run commits).
 Qwen2.5-7B HAR-3cls and HAR-2cls confirmatory runs completed and their RESULTS.md files were
 generated; Llama-3.1-8B HAR-3cls was running. Because the rows are descriptive and change no
 test, the visible results cannot affect any verdict through this amendment.
+
+## A3 — 2026-11-04T16:48Z — P2 reinterpreted as a per-window labeling readout
+
+**Fact recognized.** The consistent_swap arm contains only 2 distinct prompts per donor row
+(6 per model). The donor rule (first donor-class segment whose user differs from the test
+user) selects the exp1/user1 segment for every test user except user 1, whose items receive
+the exp3/user2 segment; the seq_stats frame carries no demonstrations and a fixed option
+list, so nothing else in the prompt varies with the item. Donor selection is therefore
+near-constant by design (row counts 57+1, 55+3, 53+5 for donor classes LAYING,
+WALKING_UPSTAIRS, LIE_TO_SIT). Verified by re-rendering every served prompt
+(scripts/verify_rendered_prompts.py; sha256 and meta identical) and tabulated per prompt in
+paper/DIAGNOSTICS.md.
+
+**Clause reinterpreted.** P2: "the consistent_swap arm's donor-prediction rate is the
+ceiling; all conflict-arm rates are interpreted relative to it." The 58 items of a donor row
+are not 58 independent draws, so the row rate is not read as a population ceiling. P2 is
+reinterpreted as a per-window labeling readout: for each of the 6 distinct donor windows,
+the label each model assigns to that window when both test-block channels come from it.
+Conflict-arm rates are read against the relevant window's observed labeling (the conflict
+arms use the same donor rule, so the transplanted channel comes from the same windows).
+Item-bootstrap CIs are not attached to swap-row rates.
+
+**What does not change.** No prediction (P1, P3-P7), decision rule, threshold, arm
+definition, item set or statistical-plan element changes. P2 was interpretive (not a test,
+no Holm input), so no verdict is affected.
+
+**Disclosure of what was visible.** Recognized after the consistent_swap data of four models
+were visible: Mistral-7B, Qwen2.5-7B, Llama-3.1-8B and Qwen2.5-14B HAR-3cls confirmatory
+runs (runs/20261103_211129_mistral7b_har3_confirmatory,
+runs/20261103_235056_qwen7b_har3_confirmatory, runs/20261104_021841_llama8b_har3_confirmatory,
+runs/20261104_131516_qwen14b_har3_confirmatory), including their per-donor and per-prompt
+swap tables. Qwen2.5-32B had not been run.
