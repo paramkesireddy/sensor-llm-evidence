@@ -1190,9 +1190,31 @@ it descriptively only. Mistral-7B's label excess is also strongly negative
 
 \textbf{Qwen2.5-7B: other families.}
 % num: har3.qwen7b.P3.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
-P3: \verdict{inconclusive (CI not inside +/-5 pts and not > 0)}.
+P3: \verdict{inconclusive (CI not inside +/-5 pts and not > 0)}, with
+% num: har3.qwen7b.P3.delta_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P3.delta_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P3.delta_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+$\Delta=1.1$ [$-$5.8, 8.6]\pts. \emph{Scorer-sensitive}: under the S2 bracket it would read
+% num: s2.har3.qwen7b.P3.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+\verdict{no leakage benefit (CI inside +/-5 pts)}
+% num: s2.har3.qwen7b.P3.delta_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: s2.har3.qwen7b.P3.delta_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: s2.har3.qwen7b.P3.delta_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: s2.har2.qwen7b.holm_all.families.P3.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+($\Delta=1.7$ [$-$0.6, 4.0]\pts, $p_{\text{Holm}}=.032$). The registered verdict stands.
 % num: har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
-P5: \verdict{binding not established (FPL <= 40\%, cost > 0 but CI includes 0)}.
+P5: \verdict{binding not established (FPL <= 40\%, cost > 0 but CI includes 0)}, with shuffle cost
+% num: har3.qwen7b.P5.shuffle_cost_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.shuffle_cost_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: har3.qwen7b.P5.shuffle_cost_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+8.0 [0.0, 17.2]\pts. \emph{Scorer-sensitive}: under S2 it would read
+% num: s2.har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
+\verdict{binding supported (FPL <= 40\% and shuffle cost CI > 0)}
+% num: s2.har3.qwen7b.P5.shuffle_cost_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: s2.har3.qwen7b.P5.shuffle_cost_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: s2.har3.qwen7b.P5.shuffle_cost_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
+% num: s2.har2.qwen7b.holm_all.families.P5.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
+(cost 10.3 [5.7, 15.5]\pts, $p_{\text{Holm}}=.004$). The registered verdict stands.
 % num: har3.qwen7b.P4.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 P4: \verdict{floor claim holds (both clauses)}.
 
@@ -1278,9 +1300,18 @@ P1, P3 and P4 read as for Qwen-7B (Table~\ref{tab:master}).
 Follows-printed-label is 43.7\% and the shuffle cost 8.6 [$-$1.1, 17.8]\pts;
 % num: har3.qwen14b.P5.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
 P5: \verdict{binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0)}.
+\emph{Scorer-sensitive}: under S2 it would read
+% num: s2.har3.qwen14b.P5.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
+\verdict{binding supported (FPL <= 40\% and shuffle cost CI > 0)}
+% num: s2.har3.qwen14b.P5.fpl_answered.est | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har3.qwen14b.P5.shuffle_cost_cond.est | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har3.qwen14b.P5.shuffle_cost_cond.lo | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har3.qwen14b.P5.shuffle_cost_cond.hi | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har2.qwen14b.holm_all.families.P5.p_holm | runs/20261104_141829_qwen14b_har2_confirmatory | p3
+(FPL 36.2\%, cost 25.9 [19.5, 32.8]\pts, $p_{\text{Holm}}=.004$). The registered verdict stands.
 % num: har3.qwen14b.P7.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
 P7: \verdict{not supported (label excess > position excess but CI includes 0)}.
-No family survives Holm (Table~\ref{tab:holm}). In the swap it labels both WU windows and
+No family survives Holm under the registered parser (Table~\ref{tab:holm}). In the swap it labels both WU windows and
 both LTS windows LTS (Table~\ref{tab:windows}).
 
 % ===== BEGIN P6 BLOCK — default: Qwen2.5-32B not run. If the 32B runs land, replace this
