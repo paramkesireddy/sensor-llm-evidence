@@ -600,6 +600,17 @@ def render_dual(done: list, done2: list, ext: dict[str, Any] | None) -> str:
             L.append(f"| {m} | {task} | {arm} | {pct(row['raw_acc'])} | {pct(r2['raw_acc'])} | "
                      f"{100 * (r2['raw_acc'] - row['raw_acc']):+.1f} | {pct(amb.get(arm))} | "
                      f"{s2_status(m, ext)} |")
+    L += ["", "Consistent-swap window labelings (modal label, k/n) under parser vs S2:", "",
+          "| model | window | parser | S2 | same modal label |", "|---|---|---|---|---|"]
+    for (m, task), res in P.items():
+        if task != "har3":
+            continue
+        w1, w2 = res["descriptive"]["swap_windows"], Q[(m, task)]["descriptive"]["swap_windows"]
+        for w, e in w1.items():
+            f = w2[w]
+            L.append(f"| {m} | {w} | {e['modal_abbr']} {e['n_modal']}/{e['n']} | "
+                     f"{f['modal_abbr']} {f['n_modal']}/{f['n']} | "
+                     f"{'yes' if e['modal'] == f['modal'] else '**no**'} |")
     return "\n".join(L) + "\n"
 
 
@@ -691,8 +702,10 @@ def main(argv: list[str] | None = None) -> int:
             r2 = rescore_s2(run)
             t = run.manifest["task"]
             res = analyse_har3(r2, use_cls) if t == "har3" else analyse_har2(r2)
-            done2.append((r2, {k: v for k, v in res.items()
-                               if k not in ("descriptive", "parser_diagnostic")}, use_cls))
+            keep = {k: v for k, v in res.items() if k not in ("descriptive", "parser_diagnostic")}
+            if t == "har3":  # window labelings (AMENDMENTS A3) are scorer-dependent too
+                keep["descriptive"] = {"swap_windows": res["descriptive"]["swap_windows"]}
+            done2.append((r2, keep, use_cls))
         holm_all(done2)
         for run, res, use_cls in done2:
             prov = {"run": run.name, "git_sha": run.manifest["git_sha"], "scorer": "S2"}
