@@ -15,6 +15,13 @@ Algorithm (pilot's final parser, with the word-boundary fix above):
    ``SUMMARY``; else the full text. Use the first scope containing any candidate.
 4. Return the candidate mentioned LAST in that scope; ``None`` (abstention) if no
    scope contains a candidate.
+
+``parse_s2``: the SECONDARY scorer S2 (prereg/AMENDMENTS.md A4(b)), NOT the registered
+scorer. ``parse`` above is frozen and unchanged; S2 differs from it in exactly three ways:
+(1) markdown-escape normalization first (backslash + ASCII punctuation -> the punctuation, so
+``WALKING\\_UPSTAIRS`` matches); (2) the FIRST mentioned candidate is returned; (3) no
+ANSWER/SUMMARY scope rule: the whole normalized, option-echo-stripped reply is searched.
+Paraphrase-only replies (no label word, e.g. "lying down") abstain under both scorers.
 """
 
 from __future__ import annotations
@@ -69,3 +76,19 @@ def parse(text: str, cands: Sequence[str]) -> str | None:
         if label is not None:
             return label
     return None
+
+
+_MD_ESCAPE_RE = re.compile(r"\\([!-/:-@\[-`{-~])")
+
+
+def parse_s2(text: str, cands: Sequence[str]) -> str | None:
+    """Secondary scorer S2 (AMENDMENTS A4(b)); see module docstring. Not the frozen parser."""
+    pats = [_pattern(normalize(c).strip()) for c in cands]
+    t = _strip_option_echoes(normalize(_MD_ESCAPE_RE.sub(r"\1", text)), pats)
+    best: tuple[int, int] | None = None
+    best_label: str | None = None
+    for label, pat in zip(cands, pats, strict=True):
+        m = pat.search(t)
+        if m is not None and (best is None or (m.start(), -m.end()) < best):
+            best, best_label = (m.start(), -m.end()), label
+    return best_label
