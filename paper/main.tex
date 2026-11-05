@@ -367,35 +367,70 @@ A reply with no candidate mention is an abstention. This replaces the baseline's
 judge (a logged deviation). \emph{Calibration}: a fixed-seed sample of 60 replies,
 stratified by run, arm and outcome across both Mistral-7B runs, plus a census of all
 % num: calibration.census.n | calibration | int
-15 parser abstentions in those runs, is labelled by two independent human labelers. Labelers
+15 parser abstentions in those runs, was labelled by two independent human labelers. They
 worked blind to parser output, ground truth, arm and run: the worksheet shows only the task,
-its candidate labels and the reply text. They follow a written rule: label the final
-committed answer; hedging is \textsc{abstain}; a retraction wins. One coding clarification
-(an answer outside the candidate set is \textsc{abstain}) was issued after validation flagged
-three such cells and before any agreement was computed. On the 60-reply sample, Cohen's
-$\kappa$ (95\% item-bootstrap CI) is
+its candidate labels and the reply. They followed a written rule: label the final committed
+answer; hedging is \textsc{abstain}; a retraction wins; an answer outside the candidate set
+is \textsc{abstain} (a clarification issued after validation flagged three such cells and
+before any agreement was computed). Cohen's $\kappa$ (95\% item-bootstrap CI) is
 % num: calibration.sample60.kappa_A_B.est | calibration | p3
 % num: calibration.sample60.kappa_A_B.lo | calibration | p3
 % num: calibration.sample60.kappa_A_B.hi | calibration | p3
-0.932 [0.846, 1.000] between the labelers,
+0.932 [0.846, 1.000] between the labelers, and
 % num: calibration.sample60.kappa_A_parser.est | calibration | p3
 % num: calibration.sample60.kappa_A_parser.lo | calibration | p3
 % num: calibration.sample60.kappa_A_parser.hi | calibration | p3
 % num: calibration.sample60.kappa_B_parser.est | calibration | p3
 % num: calibration.sample60.kappa_B_parser.lo | calibration | p3
 % num: calibration.sample60.kappa_B_parser.hi | calibration | p3
-and 0.692 [0.553, 0.826] and 0.754 [0.624, 0.881] between each labeler and the parser.
+0.692 [0.553, 0.826] and 0.754 [0.624, 0.881] between each labeler and the parser.
 % num: calibration.sample60.n_consensus | calibration | int
 % num: calibration.sample60.n_parser_matches_consensus | calibration | int
 % num: calibration.sample60.parser_acc_vs_consensus | calibration | pct
-The labelers agree on 57 replies, and the parser matches their label on 46 of them (80.7\%);
+On the 57 replies where the labelers agree, the parser matches them on 46 (80.7\%);
 % num: calibration.sample60.n_labeler_disagree | calibration | int
-the 3 labeler disagreements are reported, not adjudicated. In the abstention census the
+the 3 disagreements are reported, not adjudicated.
+% derived: 57 - 46 = 11 (sample60.n_consensus - sample60.n_parser_matches_consensus)
+All 11 misses share one mechanism: the reply commits first and mentions a rejected or
+compared option last, which the last-mention rule selects. In the abstention census the
 % num: calibration.census.n_consensus | calibration | int
 % num: calibration.census.n_parser_matches_consensus | calibration | int
-labelers agree on 13 replies; 8 of these they also label \textsc{abstain}, and in the other
-% derived: 13 - 8 = 5 (census.n_consensus - census.n_parser_matches_consensus); listed in paper/DIAGNOSTICS.md
-5 they read a committed candidate the parser did not extract.
+labelers agree on 13 replies; 8 are true abstentions, and
+% derived: 13 - 8 = 5 (census.n_consensus - census.n_parser_matches_consensus)
+5 commit to a candidate the parser cannot match (an escaped underscore, or a paraphrase with
+no label word).
+\emph{Extension and S2 bracket.} Before scoring any full run with an alternative, we
+registered (amendment A4) a secondary scorer S2 and a 45-reply extension sample. S2 is the
+parser with markdown-escape normalization and first- instead of last-mention matching over
+the whole reply. The extension holds
+% num: calibration_ext45.gate.qwen7b.n | calibration | int
+15 replies from each of Qwen-7B, Llama-8B and Qwen-14B (10 first-mention-divergent,
+% num: calibration_ext45.kappa_A_B.est | calibration | p3
+% num: calibration_ext45.kappa_A_B.lo | calibration | p3
+% num: calibration_ext45.kappa_A_B.hi | calibration | p3
+5 non-divergent), labelled under the same protocol ($\kappa=0.914$ [0.804, 1.000]).
+% derived: divergent consensus items 9+9+9 = 27; parser 3+6+4 = 13, S2 6+3+5 = 14 (calibration_ext45.gate.<model>.by_stratum.divergent.*)
+Outside Mistral neither rule is reliable on divergent replies: of the 27 the labelers agree
+on, the parser matches them on 13 and S2 on 14. Per model, S2 matches the consensus on
+% num: calibration_ext45.gate.qwen7b.n_s2_match | calibration | int
+% num: calibration_ext45.gate.llama8b.n_s2_match | calibration | int
+% num: calibration_ext45.gate.qwen14b.n_s2_match | calibration | int
+% num: calibration_ext45.gate.qwen7b.n_consensus | calibration | int
+11, 7 and 9 of 14 items,
+% num: calibration_ext45.gate.qwen7b.n_parser_match | calibration | int
+% num: calibration_ext45.gate.llama8b.n_parser_match | calibration | int
+% num: calibration_ext45.gate.qwen14b.n_parser_match | calibration | int
+against the parser's 8, 10 and 8; no difference is distinguishable (exact McNemar
+% num: calibration_ext45.gate.qwen7b.mcnemar_p | calibration | p3
+% num: calibration_ext45.gate.llama8b.mcnemar_p | calibration | p3
+% num: calibration_ext45.gate.qwen14b.mcnemar_p | calibration | p3
+$p=.508$, $.508$, $1.000$). By the registered gate, S2 is validated for both Qwen models and
+invalid for Llama; for Mistral its only evidence is its design set. We therefore report every
+result under the registered parser, with S2 as a sensitivity bracket: each verdict that
+changes under S2 is flagged (``scorer-sensitive''), and the first-mention divergence rate is
+tabulated per arm as its scoring ambiguity (released diagnostics). Two replies defeat both
+scorers: the committed answer sits between an option discussed first and the same option
+rejected last. The bracket is therefore not exhaustive.
 As a descriptive instrument check, we also report per arm the share of answered replies
 whose \emph{first} mentioned candidate differs from the parsed (last-mentioned) one
 (per-run RESULTS.md in the repository). This is not an error rate.
