@@ -1435,6 +1435,13 @@ Mistral and Qwen-7B label five of the six swap windows alike; Llama agrees with 
 No model approaches the matched-access floor of 92.0\% (P4 holds for all three). The trustworthy unit of evaluation is
 therefore a per-model channel audit, not a comparison of scores.
 
+\textbf{Scorer sensitivity (descriptive).} The three scorer-sensitive verdicts (Qwen-7B P3
+and P5, Qwen-14B P5; \S\ref{sec:p6}) all strengthen under the S2 bracket: each moves from an
+inconclusive or negative reading to a positive one, with narrower paired intervals. This is
+consistent with last-mention scoring errors acting as noise that attenuates paired contrasts
+toward the null. We state it as an observation only; it does not validate S2, whose
+calibration evidence is no better than the parser's (\S\ref{sec:setup}).
+
 \textbf{Measure the threat, do not assume its sign.} The audit flagged GT-first ordering as a
 leak that should inflate accuracy. It did so for one model, did nothing measurable for
 another and deflated accuracy for the third (\S\ref{sec:format}). An enumerated validity
