@@ -14,3 +14,8 @@
 - Statistics: scripts/make_results.py `--calibration` (sensorllm.analysis.calibration) →
   paper/numbers.json `calibration.*`, paper/DIAGNOSTICS.md. Labeler disagreements are listed
   there and are not adjudicated.
+- 2026-11-05. A4(a) extension: 45 replies (Qwen-7B, Llama-8B, Qwen-14B; 10 first-mention-divergent
+  + 5 non-divergent each; quotas 4/3/3 + 2/2/1 by arm group; all quotas filled) drawn by
+  scripts/make_calibration_extension.py → ext45_worksheet_A.csv / ext45_worksheet_B.csv (blind,
+  identical), key_ext45.jsonl (mapping; labelers must not open). HOLD: no S2 score of any full run
+  until both extension files return, validate, and the A4(c) gate is evaluated.
