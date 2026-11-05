@@ -1061,7 +1061,14 @@ distinct test windows: per donor class, window e1/u1 (experiment 1, user 1) to e
 user~1's, which receive e3/u2. Cells: modal label, with $k/n$ = items that received it out of the $n$ items served that
 window; bold = the window's own class. Each model labels a given window almost deterministically,
 but the models disagree about the same windows: no window is labeled alike by all four models
-except LAY e1/u1. Conflict-arm rates are read against these labelings.}\label{tab:windows}
+except LAY e1/u1. Conflict-arm rates are read against these labelings. Labels are under the
+% derived: 57 + 55 + 53 = 165 items in the e1/u1 windows; window changes counted from the parser-vs-S2 window table in paper/DIAGNOSTICS.md (s2.har3.<model>.descriptive.swap_windows.*)
+registered parser. Under the S2 bracket the three large e1/u1 windows (165 of 174 items) keep
+their labels for Mistral, Qwen-7B and Llama, while two small user-1 windows change for Qwen-7B
+and one for Llama. For Qwen-14B four of six windows change, including both large WU and LTS
+% num: har3.qwen14b.arms.consistent_swap.raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har3.qwen14b.arms.consistent_swap.raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+windows (consistent-swap accuracy 0.0 vs 66.7\%), so its column holds under the parser only.}\label{tab:windows}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrllll@{}}
