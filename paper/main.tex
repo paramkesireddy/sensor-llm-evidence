@@ -1246,12 +1246,20 @@ P7: \verdict{not supported (label excess > position excess but CI includes 0)}.
 No family survives Holm (Table~\ref{tab:holm}). In the swap it labels both WU windows and
 both LTS windows LTS (Table~\ref{tab:windows}).
 
+% ===== BEGIN P6 BLOCK — default: Qwen2.5-32B not run. If the 32B runs land, replace this
+% ===== whole block (it also defines \PsixMaxScale and \PsixLimitation, used in Section~\ref{sec:limits}).
+\newcommand{\PsixMaxScale}{14B}
+\newcommand{\PsixLimitation}{\textbf{Scale.} Qwen2.5-32B, the third registered scale point,
+was not run. Our protocol runs it only on a fully idle GPU of the shared cluster, at the default
+memory share and unquantized, and cluster scheduling left no such window before submission.
+P6 is therefore unevaluated, and the scale readout rests on two points.}
 \textbf{Scale (P6).}
 \textit{Prediction (frozen):} P6: ``the pattern `LAYING is predicted in <15\% of conflict
 items where LAYING is one side' persists at 32B; falsified if >=30\%. Directional:
 LIE\_\allowbreak TO\_\allowbreak SIT-as-posture misreadings decline with scale.''
-\emph{Descriptive readout, Qwen 7B$\to$14B (non-registered; two of three scale points; the P6
-verdict awaits 32B).} Qwen-7B's sequence-channel dominance weakens at 14B. On HAR-3cls a
+\textit{Verdict:} P6 not evaluable at 32B within the submission window; frozen thresholds
+remain registered and unevaluated.
+\emph{Descriptive readout, Qwen 7B$\to$14B (non-registered; two of the three registered scale points).} Qwen-7B's sequence-channel dominance weakens at 14B. On HAR-3cls a
 transplanted sequence is followed in
 % num: har3.qwen7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_235056_qwen7b_har3_confirmatory | pct
 % num: har3.qwen14b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261104_131516_qwen14b_har3_confirmatory | pct
@@ -1278,14 +1286,16 @@ $-$32.8\pts to $+$2.3 [$-$5.2, 9.2]\pts, and with LTS shown third
 % num: har3.qwen7b.P7.p_lts_given_lts_third | runs/20261103_235056_qwen7b_har3_confirmatory | pct
 % num: har3.qwen14b.P7.p_lts_given_lts_third | runs/20261104_131516_qwen14b_har3_confirmatory | pct
 $P(\hat y=\text{LTS})$ rises from 1.9\% to 36.5\%. In the swap the two LTS windows go from WU
-at 7B to LTS at 14B, which also labels both WU windows LTS (Table~\ref{tab:windows}). Whether either change is a scale trend needs the 32B point.
-\todo[inline]{P6 verdict (frozen thresholds above) and the 32B point pending.}
+at 7B to LTS at 14B, which also labels both WU windows LTS (Table~\ref{tab:windows}). Two points cannot establish a scale trend.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.55\columnwidth]{figures/f3_scale_placeholder.pdf}
-\caption{\todo{P6 scale figure: placeholder axes only; no data.}}\label{fig:scale}
+\includegraphics[width=0.55\columnwidth]{figures/f3_scale_two_points.pdf}
+\caption{Descriptive Qwen2.5 scale readout at the two available points (7B, 14B; HAR-3cls).
+Qwen2.5-32B was not run. These are the quantities of the readout above, not the P6 metric,
+which is unevaluated.}\label{fig:scale}
 \end{figure}
+% ===== END P6 BLOCK
 
 % =====================================================================================
 \section{Discussion}\label{sec:discussion}
@@ -1388,8 +1398,8 @@ abstentions counted and reported?
 \section{Limitations and Threats to Validity}\label{sec:limits}
 
 \textbf{Scope.} We study HAR only. The baseline also covers ECG, which we scoped out of
-this study. The models are open-weight and at most 32B, the family/scale grid is still
-pending, and all prompts come from one template family. \textbf{Instrument.} The parser
+this study. The models are open-weight and at most \PsixMaxScale, and all prompts come from one
+template family. \PsixLimitation \textbf{Instrument.} The parser
 is a heuristic. On some arms the first-mention diagnostic diverges from the parsed label
 often (per-run RESULTS.md), and it matches the human consensus on
 % num: calibration.sample60.parser_acc_vs_consensus | calibration | pct

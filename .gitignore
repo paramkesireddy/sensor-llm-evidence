@@ -16,6 +16,7 @@ __pycache__/
 /calibration/parser_labels*.jsonl
 /calibration/answers_*.txt
 !/calibration/answers_TEMPLATE*.txt
+/calibration/*_filled.csv
 
 # paper build artifacts (figures/*.pdf are generated but committed)
 /paper/main.pdf

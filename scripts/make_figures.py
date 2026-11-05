@@ -4,7 +4,8 @@ Usage: uv run python scripts/make_figures.py [--numbers paper/numbers.json] [--o
 
 F1  har3 per-arm raw accuracy with bootstrap CIs (Mistral-7B), chance 1/3, nearest-exemplar.
 F2  har2 gtfirst_full vs randorder_full with CIs, last-listed-option rate annotated.
-F3  P6 scale placeholder (empty axes; no data until the Qwen scale runs land).
+F3  Qwen 7B/14B descriptive scale readout (two of three registered scale points; NOT the P6
+    metric, which is unevaluated; the 32B slot is marked "not run").
 
 Each PDF's metadata ``Subject`` lists the numbers.json keys and run dirs it plots.
 Colours: reference categorical slots 1 (blue #2a78d6) and 2 (orange #eb6834); reference
@@ -23,6 +24,7 @@ matplotlib.use("pdf")
 import matplotlib.pyplot as plt
 
 BLUE, ORANGE, INK, MUTED, GRID = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#d9d8d4"
+AQUA = "#1baf7a"  # reference categorical slot 3 (slots 1-3 validated all-pairs)
 HAR3_ARMS = ["their_full", "their_full_perm", "demos_only", "demos_only_heldout",
              "demos_only_shuffled", "seq_stats", "stats_only", "seq_only"]
 
@@ -107,18 +109,39 @@ def f2(N: Numbers, out: Path):
     plt.close(fig)
 
 
-def f3(out: Path):
-    fig, ax = plt.subplots(figsize=(3.35, 1.4))
-    ax.set_xticks([0, 1, 2], ["Qwen2.5-7B", "Qwen2.5-14B", "Qwen2.5-32B"])
-    ax.set_xlim(-0.5, 2.5)
-    ax.set_ylim(0, 100)
-    ax.set_ylabel("P(LAYING | conflict), %")
-    ax.text(1, 50, "PLACEHOLDER: no data (P6 scale runs pending)", ha="center", va="center",
-            color=MUTED, fontsize=7)
-    ax.spines[["top", "right"]].set_visible(False)
+def f3(N: Numbers, out: Path):
+    """Descriptive 7B vs 14B readout (rows = quantities quoted in the paper's P6 paragraph)."""
+    rows = [  # top to bottom
+        ("transplanted sequence\nfollowed (conflict_seq)", "har3.{m}.P2_conflict.conflict_seq.pooled.p_donor"),
+        ("transplanted statistics\nfollowed (conflict_stats)",
+         "har3.{m}.P2_conflict.conflict_stats.pooled.p_donor"),
+        ("P(LTS | LTS listed third)", "har3.{m}.P7.p_lts_given_lts_third"),
+    ]
+    models = [("qwen7b", "Qwen2.5-7B", BLUE, "o"), ("qwen14b", "Qwen2.5-14B", ORANGE, "s")]
+    fig, ax = plt.subplots(figsize=(3.35, 1.6))
+    for y, (_, key) in enumerate(reversed(rows)):
+        vals = [100 * N(key.format(m=m)) for m, *_ in models]
+        ax.plot(vals, [y, y], color=GRID, linewidth=1.5, zorder=1)
+        for (_, _, col, mk), v in zip(models, vals, strict=True):
+            ax.scatter([v], [y], color=col, marker=mk, s=26, edgecolor="white", linewidth=0.8,
+                       zorder=3)
+        for v in vals:
+            ax.annotate(f"{v:.1f}", (v, y), xytext=(0, 5.5), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=6.5, color=INK)
+    for _, name, col, mk in models:
+        ax.scatter([], [], color=col, marker=mk, s=26, edgecolor="white", linewidth=0.8, label=name)
+    ax.scatter([], [], color="none", label="32B: not run")
+    ax.set_yticks(range(len(rows)), [r for r, _ in reversed(rows)])
+    ax.set_ylim(-0.6, len(rows) - 0.25)
+    ax.set_xlim(-4, 100)
+    ax.set_xlabel("% of HAR-3cls items (descriptive)")
+    _style(ax)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.3, 1.0), ncol=3, frameon=False,
+              fontsize=6.5, handletextpad=0.2, columnspacing=0.8)
     fig.tight_layout(pad=0.3)
-    fig.savefig(out / "f3_scale_placeholder.pdf",
-                metadata={"CreationDate": None, "Subject": "placeholder; no numbers", "Title": "F3 placeholder"})
+    fig.savefig(out / "f3_scale_two_points.pdf",
+                metadata={"CreationDate": None, "Subject": N.subject(),
+                          "Title": "F3 Qwen 7B/14B descriptive scale readout (32B not run)"})
     plt.close(fig)
 
 
@@ -128,13 +151,11 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("paper/figures"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    for fn in (f1, f2):
+    for fn in (f1, f2, f3):
         N = Numbers(a.numbers)
         fn(N, a.out)
         print(f"{fn.__name__}: {len(N.used)} numbers from "
               f"{sorted({r for _, r in N.used})}")
-    f3(a.out)
-    print("f3: placeholder (no numbers)")
     return 0
 
 

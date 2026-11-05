@@ -15,8 +15,16 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
   after the consistent_swap workup (paper/DIAGNOSTICS.md; scripts/verify_rendered_prompts.py).
 - [x] Qwen2.5-14B HAR-3cls + HAR-2cls: committed (GPU 2 @ 0.50, mid-size tier); master-table column, §6.4 paragraph,
   Holm table column and the descriptive 7B→14B readout in the P6 paragraph filled.
-- [ ] Qwen2.5-32B: launcher polling for a fully idle GPU (default 0.85) until 2026-11-05 12:00Z (07:00 ET).
-- [ ] P6 synthesis (scale axis), the F3 scale figure (replace placeholder), and the P6 verdict line.
+- [ ] Qwen2.5-32B: first launcher (11-04 16:48Z – 11-05 12:00Z) found no idle card, nothing ran. Re-armed:
+  scripts/idle_launcher.py, nightly 22:00–07:00 ET windows through Sun 2026-11-08 (launches until 04:00 ET);
+  hard final report Mon 2026-11-09 07:00 ET. Log: ../launcher_logs/idle_launcher.log.
+- [x] P6 default text (no 32B): verdict line "not evaluable at 32B within the submission window", 7B→14B
+  descriptive readout, F3 from the two available points (marked "32B: not run"; descriptive quantities, not the
+  P6 metric), §8 scale limitation. All inside one swappable `BEGIN/END P6 BLOCK` in main.tex (defines
+  \PsixMaxScale and \PsixLimitation for §8). If 32B lands: replace that block only.
+- [ ] Abstract says five models — reconcile to four in paper AND CMT if 32B unrun by Nov 9 (main.tex abstract
+  "covers five open-weight LLMs" and §1 "The grid covers five open-weight models"; abstract is CMT-registered text).
+- [ ] Master-table 32B column: change 'awaits 32B' to 'not scheduled' at Nov 9 cutoff.
 - [x] Holm table per model (Table 6: raw p / p_Holm for all four models; 32B pending).
 
 ## Instrument
