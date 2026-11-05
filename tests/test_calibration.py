@@ -55,3 +55,27 @@ def test_analyse_consensus_and_census():
     assert c["consensus_non_abstain"] == [{"item_id": "c1", "label": "LAYING"}]
     with pytest.raises(ValueError, match="census item"):
         C.analyse(ra, rb, key, {**pp, "c0": "LAYING"})
+
+
+def test_extension_gate_per_model():
+    key = [{"id": f"x{j}", "model": "m1" if j < 4 else "m2",
+            "stratum": "divergent" if j % 2 == 0 else "non_divergent"} for j in range(8)]
+    A = ["LAYING", "LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT", "LAYING", "LAYING", "LAYING", "ABSTAIN"]
+    B = ["LAYING", "LAYING", "WALKING_UPSTAIRS", "LAYING", "LAYING", "LAYING", "LAYING", "ABSTAIN"]
+    ra = [_row(k["id"], x) for k, x in zip(key, A, strict=True)]
+    rb = [_row(k["id"], x) for k, x in zip(key, B, strict=True)]
+    parser = {"x0": "LIE_TO_SIT", "x1": "LAYING", "x2": "WALKING_UPSTAIRS", "x3": "LAYING",
+              "x4": "LAYING", "x5": "LAYING", "x6": "LAYING", "x7": None}
+    s2 = {"x0": "LAYING", "x1": "LAYING", "x2": "LAYING", "x3": "LAYING",
+          "x4": "WALKING_UPSTAIRS", "x5": "WALKING_UPSTAIRS", "x6": "LAYING", "x7": None}
+    v = C.analyse_extension(ra, rb, ra, key, parser, s2)
+    g1, g2 = v["gate"]["m1"], v["gate"]["m2"]
+    assert (g1["n_consensus"], g1["n_parser_match"], g1["n_s2_match"]) == (3, 2, 2)
+    assert (g1["n_s2_only"], g1["n_parser_only"], g1["s2_validated"]) == (1, 1, 1)
+    assert (g2["n_consensus"], g2["n_parser_match"], g2["n_s2_match"], g2["s2_validated"]) == (4, 4, 2, 0)
+    assert g1["by_stratum"]["divergent"] == {"n_consensus": 2, "n_parser_match": 1, "n_s2_match": 1}
+    assert v["disagreements"] == [{"item_id": "x3", "A": "LIE_TO_SIT", "B": "LAYING"}]
+    assert v["both_scorers_wrong"] == []
+    blank = [dict(r, reply_text="edited") for r in ra]
+    with pytest.raises(ValueError, match="differ from the blank"):
+        C.analyse_extension(ra, rb, blank, key, parser, s2)

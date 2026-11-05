@@ -17,6 +17,14 @@ non-label cell matches the other file, and every label is one of the row's candi
 - ``census``: the abstention census (every parser abstention in one run): how many each
   labeler, and both, also label ABSTAIN; parser accuracy against consensus where A == B;
 - ``all75``: kappa A-B over all items.
+
+``analyse_extension`` (prereg/AMENDMENTS.md A4(c)) scores the 45-reply extension: per model,
+on items where A == B, how often the frozen parser and S2 (``sensorllm.parsing.parse_s2``)
+match the consensus, the discordant counts (S2-only / parser-only correct), their exact
+McNemar p, and the registered gate ``s2_validated`` = (S2 matches >= parser matches); plus
+per-stratum (divergent / non-divergent) counts, kappa A-B, the labeler disagreements (not
+adjudicated) and the consensus items both scorers miss. Filled files must match the blank in
+every non-label cell.
 """
 
 from __future__ import annotations
@@ -124,3 +132,46 @@ def load_parser_preds(key: list[dict], runs_root: Path) -> dict[str, str | None]
             cache[k["run"]] = {(r["arm"], r["gt"], int(r["i"])): r for r in recs}
         out[k["id"]] = cache[k["run"]][(k["arm"], k["gt"], int(k["i"]))]["pred"]
     return out
+
+
+def analyse_extension(rows_a: list[dict], rows_b: list[dict], blank: list[dict], key: list[dict],
+                      parser_pred: dict[str, str | None], s2_pred: dict[str, str | None]
+                      ) -> dict[str, Any]:
+    """A4(c) gate on the extension sample (see module docstring)."""
+    validate(rows_a, rows_b, [k["id"] for k in key])
+    fb = {r["item_id"]: r for r in blank}
+    for name, rows in (("A", rows_a), ("B", rows_b)):
+        for r in rows:
+            if any(r[c] != fb[r["item_id"]][c]
+                   for c in ("item_id", "task", "candidate_labels", "reply_text")):
+                raise ValueError(f"{name} {r['item_id']}: non-label cells differ from the blank")
+    la = {r["item_id"]: r["human_label"] for r in rows_a}
+    lb = {r["item_id"]: r["human_label"] for r in rows_b}
+
+    def ab(x: str | None) -> str:
+        return ABSTAIN if x is None else x
+
+    gate: dict[str, Any] = {}
+    for model in dict.fromkeys(k["model"] for k in key):
+        ids = [k["id"] for k in key if k["model"] == model]
+        cons = [i for i in ids if la[i] == lb[i]]
+        pm = np.array([ab(parser_pred[i]) == la[i] for i in cons])
+        sm = np.array([ab(s2_pred[i]) == la[i] for i in cons])
+        strata = {}
+        for st in ("divergent", "non_divergent"):
+            sids = [i for i in cons if next(k for k in key if k["id"] == i)["stratum"] == st]
+            strata[st] = {"n_consensus": len(sids),
+                          "n_parser_match": sum(ab(parser_pred[i]) == la[i] for i in sids),
+                          "n_s2_match": sum(ab(s2_pred[i]) == la[i] for i in sids)}
+        gate[model] = {"n": len(ids), "n_consensus": len(cons), "n_parser_match": int(pm.sum()),
+                       "n_s2_match": int(sm.sum()), "n_s2_only": int(np.sum(sm & ~pm)),
+                       "n_parser_only": int(np.sum(pm & ~sm)),
+                       "mcnemar_p": S.mcnemar(sm, pm)[1] if len(cons) else None,
+                       "s2_validated": int(sm.sum() >= pm.sum()), "by_stratum": strata}
+    ids = [k["id"] for k in key]
+    return {"kappa_A_B": _kappa_ci([la[i] for i in ids], [lb[i] for i in ids]), "gate": gate,
+            "disagreements": [{"item_id": i, "A": la[i], "B": lb[i]} for i in ids if la[i] != lb[i]],
+            "both_scorers_wrong": [
+                {"item_id": i, "label": la[i], "parser": ab(parser_pred[i]), "s2": ab(s2_pred[i])}
+                for i in ids if la[i] == lb[i] and ab(parser_pred[i]) != la[i]
+                and ab(s2_pred[i]) != la[i]]}

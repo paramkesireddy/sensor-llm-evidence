@@ -403,6 +403,62 @@ def calibration(cdir: Path, runs_root: Path) -> tuple[dict[str, Any], dict[str, 
         "_lists": {s: {k: d[k] for k in lists if k in d} for s, d in res.items()}}, src
 
 
+def calibration_ext(cdir: Path, runs_root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A4(c) gate on the 45-reply extension (parser = stored pred, re-derived and asserted)."""
+    from sensorllm.parsing import parse, parse_s2
+
+    files = {n: cdir / n for n in ("ext45_worksheet_A_filled.csv", "ext45_worksheet_B_filled.csv",
+                                   "ext45_worksheet_A.csv", "key_ext45.jsonl")}
+    key = [json.loads(x) for x in files["key_ext45.jsonl"].read_text().splitlines()]
+    blank = {r["item_id"]: r for r in CAL.read_csv(files["ext45_worksheet_A.csv"])}
+    stored = CAL.load_parser_preds(key, runs_root)
+    recs: dict[str, dict] = {}
+    s2 = {}
+    for k in key:
+        if k["run"] not in recs:
+            recs[k["run"]] = {(r["arm"], r["gt"], int(r["i"])): r for r in map(
+                json.loads, (runs_root / k["run"] / "results.jsonl").read_text().splitlines())}
+        reply = recs[k["run"]][(k["arm"], k["gt"], int(k["i"]))]["reply"]
+        cands = blank[k["id"]]["candidate_labels"].split(" / ")[:-1]
+        if parse(reply, cands) != stored[k["id"]]:
+            raise SystemExit(f"{k['id']}: frozen parser does not reproduce the stored pred")
+        s2[k["id"]] = parse_s2(reply, cands)
+    res = CAL.analyse_extension(CAL.read_csv(files["ext45_worksheet_A_filled.csv"]),
+                                CAL.read_csv(files["ext45_worksheet_B_filled.csv"]),
+                                list(blank.values()), key, stored, s2)
+    src = {"run_dir": str(cdir), "run_type": "human_labels",
+           "parser_runs": sorted({k["run"] for k in key}),
+           **{f"{n}_sha256": hashlib.sha256(f.read_bytes()).hexdigest() for n, f in files.items()}}
+    lists = {"disagreements", "both_scorers_wrong"}
+    return ({k: v for k, v in res.items() if k not in lists}
+            | {"_lists": {k: res[k] for k in lists}}), src
+
+
+def render_calibration_ext(ext: dict[str, Any]) -> str:
+    L = ["", "## A4(c) gate: extension sample (45 replies; prereg/AMENDMENTS.md A4)", "",
+         (f"kappa A-B {ext['kappa_A_B']['est']:.3f} [{ext['kappa_A_B']['lo']:.3f}, "
+          f"{ext['kappa_A_B']['hi']:.3f}] ({ext['kappa_A_B']['n_agree']}/{ext['kappa_A_B']['n']} "
+          "agree). Gate (registered): S2 validated for a model iff S2 matches >= parser matches "
+          "on consensus items. McNemar is descriptive, not part of the gate."), "",
+         ("| model | consensus | parser = cons | S2 = cons | S2-only / parser-only | McNemar p | "
+          "divergent: parser / S2 | non-divergent: parser / S2 | gate |"),
+         "|---|---|---|---|---|---|---|---|---|"]
+    for m, g in ext["gate"].items():
+        d, nd = g["by_stratum"]["divergent"], g["by_stratum"]["non_divergent"]
+        L.append(f"| {m} | {g['n_consensus']} | {g['n_parser_match']} | {g['n_s2_match']} | "
+                 f"{g['n_s2_only']} / {g['n_parser_only']} | {g['mcnemar_p']:.3f} | "
+                 f"{d['n_parser_match']} / {d['n_s2_match']} of {d['n_consensus']} | "
+                 f"{nd['n_parser_match']} / {nd['n_s2_match']} of {nd['n_consensus']} | "
+                 f"{'S2 validated' if g['s2_validated'] else 'S2 invalid (parser stands)'} |")
+    lx = ext["_lists"]
+    L += ["", "Labeler disagreements (not adjudicated): " + ", ".join(
+        f"{d['item_id']} (A {d['A']}, B {d['B']})" for d in lx["disagreements"]) + ".",
+          "", "Consensus items both scorers miss: " + (", ".join(
+              f"{d['item_id']} (human {d['label']}, parser {d['parser']}, S2 {d['s2']})"
+              for d in lx["both_scorers_wrong"]) or "none") + "."]
+    return "\n".join(L) + "\n"
+
+
 def render_calibration(cal: dict[str, Any]) -> str:
     s, c, al = cal["sample60"], cal["census"], cal["all75"]
 
@@ -530,6 +586,13 @@ def main(argv: list[str] | None = None) -> int:
             if v is not None and not isinstance(v, str):
                 numbers[f"calibration.{k}"] = {"value": v, "run": "calibration_75", "git_sha": sha}
         diag += render_calibration(cal)
+        ext, ext_src = calibration_ext(Path("calibration"), Path("runs"))
+        sources["calibration_ext45"] = {**ext_src, "git_sha": sha}
+        for k, v in flatten({kk: vv for kk, vv in ext.items() if kk != "_lists"}).items():
+            if v is not None and not isinstance(v, str):
+                numbers[f"calibration_ext45.{k}"] = {"value": v, "run": "calibration_ext45",
+                                                     "git_sha": sha}
+        diag += render_calibration_ext(ext)
     a.numbers.parent.mkdir(parents=True, exist_ok=True)
     (a.numbers.parent / "DIAGNOSTICS.md").write_text(diag)
     print(f"wrote {a.numbers.parent / 'DIAGNOSTICS.md'}")
