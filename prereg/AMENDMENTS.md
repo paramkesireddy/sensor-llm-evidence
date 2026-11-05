@@ -74,3 +74,60 @@ runs (runs/20261103_211129_mistral7b_har3_confirmatory,
 runs/20261103_235056_qwen7b_har3_confirmatory, runs/20261104_021841_llama8b_har3_confirmatory,
 runs/20261104_131516_qwen14b_har3_confirmatory), including their per-donor and per-prompt
 swap tables. Qwen2.5-32B had not been run.
+
+## A4 — 2026-11-05T16:06Z — extended parser calibration and a disclosed secondary scorer (S2)
+
+**(a) Extended calibration sample.** From each of Qwen2.5-7B, Llama-3.1-8B and Qwen2.5-14B
+(confirmatory runs runs/20261103_235056_qwen7b_har3_confirmatory,
+runs/20261104_001138_qwen7b_har2_confirmatory, runs/20261104_021841_llama8b_har3_confirmatory,
+runs/20261104_024657_llama8b_har2_confirmatory, runs/20261104_131516_qwen14b_har3_confirmatory,
+runs/20261104_141829_qwen14b_har2_confirmatory; HAR-3cls and HAR-2cls pooled per model):
+15 replies, 10 first-mention-divergent and 5 non-divergent, 45 in total.
+- Divergence is defined by the existing, already-computed descriptive diagnostic
+  (sensorllm.analysis.tables.first_mention, unchanged): an answered reply (stored pred not
+  None) is divergent iff first_mention(reply) != stored pred, non-divergent iff equal. Parser
+  abstentions are not drawn. No S2 score is used to draw the sample.
+- Arm groups: conflict = conflict_stats, conflict_seq, conflict_stats_rand, conflict_seq_rand,
+  consistent_swap; ablated = seq_stats, stats_only, seq_only, seq_stats_rand, demos_only,
+  demos_only_heldout, demos_only_shuffled; full = their_full, their_full_perm, gtfirst_full,
+  randorder_full.
+- Quotas per model: divergent conflict 4 / ablated 3 / full 3; non-divergent conflict 2 /
+  ablated 2 / full 1. Uniform draw without replacement within each (model, group, stratum)
+  pool, numpy default_rng(20261106), pools visited in the order model (qwen7b, llama8b,
+  qwen14b) × stratum (divergent, non-divergent) × group (conflict, ablated, full), records in
+  run-file order; the 45 rows are then shuffled with the same generator. If a pool is smaller
+  than its quota, all of it is taken and the shortfall is reported (not reallocated).
+- Same blind two-labeler protocol as the Mistral calibration (calibration/LABELING_GUIDE.md
+  including clarification C1; CSV worksheet with item_id, task, candidate_labels, reply_text,
+  human_label only). Labels are compared only after both files return and validate.
+
+**(b) Secondary scorer S2, defined now.** S2 is the frozen parser (sensorllm.parsing) with
+these changes and no others: (1) markdown-escape normalization before matching: a backslash
+followed by an ASCII punctuation character is replaced by that character (so
+`WALKING\_UPSTAIRS` matches WALKING_UPSTAIRS); (2) the candidate mentioned FIRST is returned
+instead of the one mentioned last; (3) the ANSWER/SUMMARY scope rule is dropped: matching runs
+over the whole normalized, option-echo-stripped reply. Change (3) was not in the PI's original
+two-change specification. It was added because, on the Mistral design set, first-mention
+within the parser's scope fails 5 of the 11 design errors: replies such as "The reasoning
+behind this answer is as follows" open an ANSWER scope after the committed label. Design-set
+agreement with the human consensus (Mistral, 70 items where both labelers agree; this is the
+set S2 was designed on, not validation): S2 68/70, frozen parser 54/70. The 2 S2 misses are
+paraphrase-only replies ("lying down", no label word), which are ABSTAIN under both scorers.
+
+**(c) Commitment.** Validation gate, per model, on the extension items where both labelers
+agree: S2 is validated for a model iff S2-vs-consensus >= parser-vs-consensus. If S2 is
+validated, all per-arm results are reported under BOTH scorers for ALL models; the
+registered parser remains primary; every verdict that differs under S2 is flagged in the
+tables. For a model where the gate fails (last-mention is the better reading), S2 is
+reported as invalid for that model and the parser stands there. Mistral-7B has no
+independent validation sample: its S2 evidence is the design set only, and is reported as such.
+
+**(d) Disclosure of what was visible.** A4 was adopted after the Mistral calibration
+(calibration/NOTES.md; paper/DIAGNOSTICS.md) isolated the last-mention mechanism: all 11
+parser-vs-consensus errors in the 60-reply sample are replies whose first mention is the
+human label (11/11), and the parser matched the consensus on all 46 non-divergent items.
+Also visible: the per-arm first-mention-divergence rates of all eight confirmatory runs (each
+run's RESULTS.md; paper/numbers.json parser_diagnostic.*), and the count of escaped-label
+replies per run (9, all in Mistral HAR-3cls seq_only). No S2 score of any full run, and no
+per-arm accuracy under any alternative scorer, had been computed. S2 was evaluated only on the
+75 Mistral calibration replies.
