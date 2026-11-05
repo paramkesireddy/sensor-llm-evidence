@@ -1355,12 +1355,23 @@ $-$32.8\pts to $+$2.3 [$-$5.2, 9.2]\pts, and with LTS shown third
 % num: har3.qwen14b.P7.p_lts_given_lts_third | runs/20261104_131516_qwen14b_har3_confirmatory | pct
 $P(\hat y=\text{LTS})$ rises from 1.9\% to 36.5\%. In the swap the two LTS windows go from WU
 at 7B to LTS at 14B, which also labels both WU windows LTS (Table~\ref{tab:windows}). Two points cannot establish a scale trend.
+% num: har3.qwen14b.parser_diagnostic.conflict_seq.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: har3.qwen14b.parser_diagnostic.conflict_stats.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+At 14B both transplant-following values come from high-ambiguity arms (67.8 and 77.0\% of
+% num: s2.har3.qwen14b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har3.qwen14b.P2_conflict.conflict_stats.pooled.p_donor | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+replies; \S\ref{sec:limits}) and are scorer-sensitive (33.3 and 22.4\% under S2), although
+their direction of change from 7B is the same under both scorers. The LTS value comes from
+% num: har3.qwen14b.parser_diagnostic.their_full_perm.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+% num: s2.har3.qwen14b.P7.p_lts_given_lts_third | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+a low-ambiguity arm (\arm{their_full_perm}, 11.5\%; 32.7\% under S2).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.55\columnwidth]{figures/f3_scale_two_points.pdf}
-\caption{Descriptive Qwen2.5 scale readout at the two available points (7B, 14B; HAR-3cls).
-Qwen2.5-32B was not run. These are the quantities of the readout above, not the P6 metric,
+\caption{Descriptive Qwen2.5 scale readout at the two available points (7B, 14B$^\dagger$; HAR-3cls).
+Qwen2.5-32B was not run. $^\dagger$The 14B transplant-following points lie in high-ambiguity
+arms and are scorer-sensitive (\S\ref{sec:limits}). These are the quantities of the readout above, not the P6 metric,
 which is unevaluated.}\label{fig:scale}
 \end{figure}
 % ===== END P6 BLOCK
