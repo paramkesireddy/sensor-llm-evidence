@@ -13,4 +13,4 @@ exec uv run python scripts/make_results.py \
   --llm-run runs/20261104_024657_llama8b_har2_confirmatory \
   --llm-run runs/20261104_131516_qwen14b_har3_confirmatory \
   --llm-run runs/20261104_141829_qwen14b_har2_confirmatory \
-  --calibration "$@"
+  --calibration --s2 "$@"

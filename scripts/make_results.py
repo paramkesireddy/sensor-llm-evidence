@@ -504,12 +504,113 @@ def flatten(obj: Any, prefix: str = "") -> dict[str, Any]:
     return out
 
 
+def holm_all(done: list[tuple[T.Run, dict, Any]]) -> dict[str, dict[str, tuple[T.Run, dict]]]:
+    """Holm across P1 (har2) and P3/P5/P7 (har3) per model; attaches res2['holm_all']."""
+    by_model: dict[str, dict[str, tuple[T.Run, dict]]] = {}
+    for run, res, _ in done:
+        by_model.setdefault(run.manifest["model"], {})[run.manifest["task"]] = (run, res)
+    for tasks in by_model.values():
+        if {"har2", "har3"} <= tasks.keys():
+            (r2, res2), (r3, res3) = tasks["har2"], tasks["har3"]
+            fams = {"P1": (r2, res2["P1"]), "P3": (r3, res3["P3"]), "P5": (r3, res3["P5"]),
+                    "P7": (r3, res3["P7"])}
+            h = T.holm_families({k: v for k, (_, v) in fams.items()})
+            res2["holm_all"] = {"har3_run": str(r3.path), "families": {
+                k: {**h[k], "run": r.name, "kind": v["p_holm_input_kind"]}
+                for k, (r, v) in fams.items()}}
+    return by_model
+
+
+# ------------------------------------------------------------------------- S2 (AMENDMENTS A4)
+S2_DESIGN_ONLY = {"mistral7b"}  # A4(c): Mistral has no independent validation sample
+
+
+def rescore_s2(run: T.Run) -> T.Run:
+    """Copy of ``run`` with every record re-scored by S2 (parse_s2). runs/ is never written.
+
+    Asserts first that the frozen parser reproduces every stored pred, so the two scorers are
+    applied to exactly the stored replies with exactly the stored candidate list.
+    """
+    from sensorllm.parsing import parse, parse_s2
+
+    cands = T._classes_from(run)
+    out = []
+    for r in run.records:
+        if parse(r["reply"], cands) != r["pred"]:
+            raise SystemExit(f"{run.name}: frozen parser does not reproduce stored pred "
+                             f"({r['arm']} {r['gt']} {r['i']})")
+        y = parse_s2(r["reply"], cands)
+        out.append({**r, "pred": y, "correct": y == r["gt"], "abstain": y is None})
+    return T.Run(run.path, run.manifest, out)
+
+
+def s2_status(model: str, ext: dict[str, Any] | None) -> str:
+    if model in S2_DESIGN_ONLY:
+        return "design-set only"
+    g = (ext or {}).get("gate", {}).get(model)
+    if g is None:
+        return "not validated (no extension sample)"
+    return "validated" if g["s2_validated"] else "INVALID (parser stands)"
+
+
+REG = [("P1", "har2"), ("P3", "har3"), ("P5", "har3"), ("P7", "har3")]
+
+
+def render_dual(done: list, done2: list, ext: dict[str, Any] | None) -> str:
+    """Flagged-verdict table + per-arm dual-score table (DIAGNOSTICS.md)."""
+    def idx(d: list) -> dict[tuple[str, str], dict]:
+        return {(r.manifest["model"], r.manifest["task"]): res for r, res, _ in d}
+    P, Q = idx(done), idx(done2)
+    models = list(dict.fromkeys(m for m, _ in P))
+    L = ["", "## Dual scoring: registered parser (primary) vs S2 bracket (AMENDMENTS A4)", "",
+         ("Registered verdicts recomputed under S2. scorer-stable = same verdict string AND same "
+          "Holm decision (p_Holm < .05) under both scorers; otherwise scorer-sensitive. S2 "
+          "status per A4(c): validated / INVALID (parser stands; S2 tabulated for completeness) / "
+          "design-set only (Mistral). S2 is a sensitivity bracket, not a better scorer."), "",
+         "| model | S2 status | family | parser verdict | S2 verdict | p_Holm parser / S2 | flag |",
+         "|---|---|---|---|---|---|---|"]
+    for m in models:
+        st = s2_status(m, ext)
+        for fam, task in REG:
+            a, b = P.get((m, task), {}).get(fam), Q.get((m, task), {}).get(fam)
+            if a is None:
+                continue
+            ha = P[(m, "har2")]["holm_all"]["families"][fam]["p_holm"]
+            hb = Q[(m, "har2")]["holm_all"]["families"][fam]["p_holm"]
+            same = a["verdict"] == b["verdict"] and (ha < 0.05) == (hb < 0.05)
+            L.append(f"| {m} | {st} | {fam} | {a['verdict']} | {b['verdict']} | "
+                     f"{ha:.3f} / {hb:.3f} | {'scorer-stable' if same else '**scorer-sensitive**'} |")
+        a, b = P.get((m, "har3"), {}).get("P4"), Q.get((m, "har3"), {}).get("P4")
+        if a is not None:
+            same = a["clause2_ge_best_llm"] == b["clause2_ge_best_llm"]
+            L.append(f"| {m} | {st} | P4 clause 2 | {a['clause2_ge_best_llm']} (best LLM "
+                     f"{a['best_llm_arm']} {pct(a['best_llm_raw_acc'])}) | "
+                     f"{b['clause2_ge_best_llm']} (best LLM {b['best_llm_arm']} "
+                     f"{pct(b['best_llm_raw_acc'])}) | n/a | "
+                     f"{'scorer-stable' if same else '**scorer-sensitive**'} |")
+    L += ["", ("Per arm: raw accuracy (abstention = wrong) under each scorer, and the scoring "
+               "ambiguity = share of the arm's items whose first-mentioned candidate differs from "
+               "the parsed one (existing parser_diagnostic)."), "",
+          "| model | task | arm | parser raw acc | S2 raw acc | S2 - parser (pts) | ambiguity | S2 status |",
+          "|---|---|---|---|---|---|---|---|"]
+    for (m, task), res in P.items():
+        amb = {d["arm"]: d["rate"] for d in res["parser_diagnostic"]}
+        for arm, row in res["arms"].items():
+            r2 = Q[(m, task)]["arms"][arm]
+            L.append(f"| {m} | {task} | {arm} | {pct(row['raw_acc'])} | {pct(r2['raw_acc'])} | "
+                     f"{100 * (r2['raw_acc'] - row['raw_acc']):+.1f} | {pct(amb.get(arm))} | "
+                     f"{s2_status(m, ext)} |")
+    return "\n".join(L) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--llm-run", type=Path, action="append", required=True)
     ap.add_argument("--classical-run", type=Path, default=None)
     ap.add_argument("--numbers", type=Path, default=Path("paper/numbers.json"))
     ap.add_argument("--calibration", action="store_true")
+    ap.add_argument("--s2", action="store_true",
+                    help="also score every LLM run with S2 (AMENDMENTS A4; needs --calibration)")
     ap.add_argument("--rewrite", type=Path, action="append", default=[],
                     help="run dir whose existing RESULTS.md may be regenerated (explicit only)")
     a = ap.parse_args(argv)
@@ -541,18 +642,7 @@ def main(argv: list[str] | None = None) -> int:
         res = (analyse_har3(run, use_cls) if task == "har3"
                else analyse_har2(run) if task == "har2" else analyse_generic(run))
         done.append((run, res, use_cls))
-    by_model: dict[str, dict[str, tuple[T.Run, dict]]] = {}
-    for run, res, _ in done:
-        by_model.setdefault(run.manifest["model"], {})[run.manifest["task"]] = (run, res)
-    for tasks in by_model.values():
-        if {"har2", "har3"} <= tasks.keys():
-            (r2, res2), (r3, res3) = tasks["har2"], tasks["har3"]
-            fams = {"P1": (r2, res2["P1"]), "P3": (r3, res3["P3"]), "P5": (r3, res3["P5"]),
-                    "P7": (r3, res3["P7"])}
-            h = T.holm_families({k: v for k, (_, v) in fams.items()})
-            res2["holm_all"] = {"har3_run": str(r3.path), "families": {
-                k: {**h[k], "run": r.name, "kind": v["p_holm_input_kind"]}
-                for k, (r, v) in fams.items()}}
+    by_model = holm_all(done)
     rewrite = {Path(x).resolve() for x in a.rewrite}
     for run, res, use_cls in done:
         task = run.manifest["task"]
@@ -593,6 +683,22 @@ def main(argv: list[str] | None = None) -> int:
                 numbers[f"calibration_ext45.{k}"] = {"value": v, "run": "calibration_ext45",
                                                      "git_sha": sha}
         diag += render_calibration_ext(ext)
+    if a.s2:
+        if not a.calibration:
+            raise SystemExit("--s2 needs --calibration (S2 status comes from the A4(c) gate)")
+        done2 = []
+        for run, _, use_cls in done:
+            r2 = rescore_s2(run)
+            t = run.manifest["task"]
+            res = analyse_har3(r2, use_cls) if t == "har3" else analyse_har2(r2)
+            done2.append((r2, {k: v for k, v in res.items()
+                               if k not in ("descriptive", "parser_diagnostic")}, use_cls))
+        holm_all(done2)
+        for run, res, use_cls in done2:
+            prov = {"run": run.name, "git_sha": run.manifest["git_sha"], "scorer": "S2"}
+            for k, v in flatten(res).items():
+                numbers[f"s2.{run.manifest['task']}.{run.manifest['model']}.{k}"] = {"value": v, **prov}
+        diag += render_dual(done, done2, ext)
     a.numbers.parent.mkdir(parents=True, exist_ok=True)
     (a.numbers.parent / "DIAGNOSTICS.md").write_text(diag)
     print(f"wrote {a.numbers.parent / 'DIAGNOSTICS.md'}")
