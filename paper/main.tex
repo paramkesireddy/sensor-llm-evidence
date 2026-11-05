@@ -366,10 +366,36 @@ matches candidate labels at word boundaries and takes the \emph{last} mentioned 
 A reply with no candidate mention is an abstention. This replaces the baseline's LLM
 judge (a logged deviation). \emph{Calibration}: a fixed-seed sample of 60 replies,
 stratified by run, arm and outcome across both Mistral-7B runs, plus a census of all
-abstentions, is labelled by two independent human labelers. Labelers see only the reply
-text and follow a written rule: label the final committed answer; hedging is
-\textsc{abstain}; a retraction wins. We report Cohen's $\kappa$ between the labelers and
-between each labeler and the parser. \todo{$\kappa$ pending (human labels not yet collected); abstention-census size and $\kappa$ to be filled from calibration output.}
+% num: calibration.census.n | calibration | int
+15 parser abstentions in those runs, is labelled by two independent human labelers. Labelers
+worked blind to parser output, ground truth, arm and run: the worksheet shows only the task,
+its candidate labels and the reply text. They follow a written rule: label the final
+committed answer; hedging is \textsc{abstain}; a retraction wins. One coding clarification
+(an answer outside the candidate set is \textsc{abstain}) was issued after validation flagged
+three such cells and before any agreement was computed. On the 60-reply sample, Cohen's
+$\kappa$ (95\% item-bootstrap CI) is
+% num: calibration.sample60.kappa_A_B.est | calibration | p3
+% num: calibration.sample60.kappa_A_B.lo | calibration | p3
+% num: calibration.sample60.kappa_A_B.hi | calibration | p3
+0.932 [0.846, 1.000] between the labelers,
+% num: calibration.sample60.kappa_A_parser.est | calibration | p3
+% num: calibration.sample60.kappa_A_parser.lo | calibration | p3
+% num: calibration.sample60.kappa_A_parser.hi | calibration | p3
+% num: calibration.sample60.kappa_B_parser.est | calibration | p3
+% num: calibration.sample60.kappa_B_parser.lo | calibration | p3
+% num: calibration.sample60.kappa_B_parser.hi | calibration | p3
+and 0.692 [0.553, 0.826] and 0.754 [0.624, 0.881] between each labeler and the parser.
+% num: calibration.sample60.n_consensus | calibration | int
+% num: calibration.sample60.n_parser_matches_consensus | calibration | int
+% num: calibration.sample60.parser_acc_vs_consensus | calibration | pct
+The labelers agree on 57 replies, and the parser matches their label on 46 of them (80.7\%);
+% num: calibration.sample60.n_labeler_disagree | calibration | int
+the 3 labeler disagreements are reported, not adjudicated. In the abstention census the
+% num: calibration.census.n_consensus | calibration | int
+% num: calibration.census.n_parser_matches_consensus | calibration | int
+labelers agree on 13 replies; 8 of these they also label \textsc{abstain}, and in the other
+% derived: 13 - 8 = 5 (census.n_consensus - census.n_parser_matches_consensus); listed in paper/DIAGNOSTICS.md
+5 they read a committed candidate the parser did not extract.
 As a descriptive instrument check, we also report per arm the share of answered replies
 whose \emph{first} mentioned candidate differs from the parsed (last-mentioned) one
 (per-run RESULTS.md in the repository). This is not an error rate.
@@ -1365,7 +1391,9 @@ abstentions counted and reported?
 this study. The models are open-weight and at most 32B, the family/scale grid is still
 pending, and all prompts come from one template family. \textbf{Instrument.} The parser
 is a heuristic. On some arms the first-mention diagnostic diverges from the parsed label
-often (per-run RESULTS.md), and its human calibration ($\kappa$) is pending.
+often (per-run RESULTS.md), and it matches the human consensus on
+% num: calibration.sample60.parser_acc_vs_consensus | calibration | pct
+80.7\% of calibration replies (\S\ref{sec:setup}); parsed labels carry that error.
 \textbf{Hypothesis provenance.} Our predictions were
 derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
 numbers are exploratory and are not reported as results. P1's reference arm and motion

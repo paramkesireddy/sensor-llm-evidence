@@ -7,7 +7,7 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
 ## Toolchain
 - [x] Compiles with tectonic 0.15.0 (~/.local/bin; `make paper` falls back to it when latexmk is absent).
 - [x] Overfull boxes cleared (class names abbreviated LAY/WU/LTS in body; `\allowbreak` in remaining full names;
-  Table 1 columns ragged-right). 9 pages (after §8.1, Appendix B cut to A1's decision line + pointer).
+  Table 1 columns ragged-right). 10 pages after the §5 calibration text (~480 chars of App. C/D on p.10) — trim pending PI choice.
 
 ## Grid (runs)
 - [x] Qwen2.5-7B HAR-3cls + HAR-2cls: committed; column and §6.4/§7 filled.
@@ -20,8 +20,9 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
 - [x] Holm table per model (Table 6: raw p / p_Holm for all four models; 32B pending).
 
 ## Instrument
-- [ ] Cohen's κ (two independent labelers on `calibration/worksheet_60.md`), labeler–parser agreement,
-  and the abstention census from the human labels → §5 Parser paragraph and §8.
+- [x] Human calibration (75 = 60 sample + 15-reply abstention census; CSV worksheets A/B, blind): §5 and §8 filled
+  from numbers.json `calibration.*`; disagreements listed in DIAGNOSTICS.md, not adjudicated; calibration/NOTES.md.
+  LABELING_GUIDE clarification C1 issued after validation flagged 3 cells, before any kappa.
 - [x] Parser first-mention divergence: Appendix D dropped (page trim); rates remain in each run's RESULTS.md.
 - [x] PI ruling: AMENDMENTS A3 — P2 read as a per-window labeling readout; Table 9 is now "window labelings"
   (6 windows × models, modal label k/n); §6.2, §6.4, §7 reference it.
