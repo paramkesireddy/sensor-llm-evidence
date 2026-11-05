@@ -875,11 +875,13 @@ items.
 placed in an item of ground truth B (LAY, WU, LTS as in \S\ref{sec:setup}). Follows-sequence $=P(\hat y=\text{class of the raw-sequence channel})$; for the
 2-class rows the values are given per ground truth (WALKING / STANDING).
 First/last-listed rates and the differing-prompt delta (pairs whose \arm{randorder_full} render differs from the GT-first one) are descriptive, not pre-registered.
+$\dagger$~High scoring ambiguity (\S\ref{sec:limits}): Qwen2.5-14B cells are low-confidence.
+$^{s}$~Scorer-sensitive verdict: the S2 bracket gives a different verdict (\S\ref{sec:setup}).
 \todo{Qwen2.5-32B column pending (idle-GPU run).}}\label{tab:master}
 \scriptsize
 \begin{tabularx}{\textwidth}{@{}p{3.2cm}XXXXp{0.9cm}@{}}
 \toprule
- & Mistral-7B & Qwen2.5-7B & Llama-3.1-8B & Qwen2.5-14B & Qwen2.5-32B \\
+ & Mistral-7B & Qwen2.5-7B & Llama-3.1-8B & Qwen2.5-14B$^\dagger$ & Qwen2.5-32B \\
 \midrule
 % num: har2.mistral7b.P1.verdict | runs/20261103_231950_mistral7b_har2_confirmatory | str
 % num: har2.qwen7b.P1.verdict | runs/20261104_001138_qwen7b_har2_confirmatory | str
@@ -890,7 +892,7 @@ P1 verdict & mixed (neither pattern met; claim limited) & mixed (neither pattern
 % num: har3.qwen7b.P3.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 % num: har3.llama8b.P3.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
 % num: har3.qwen14b.P3.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
-P3 verdict & inconclusive (CI not inside +/-5 pts and not > 0) & inconclusive (CI not inside +/-5 pts and not > 0) & inconclusive (CI not inside +/-5 pts and not > 0) & inconclusive (CI not inside +/-5 pts and not > 0) & \tbd \\
+P3 verdict & inconclusive (CI not inside +/-5 pts and not > 0) & inconclusive (CI not inside +/-5 pts and not > 0)$^{s}$ & inconclusive (CI not inside +/-5 pts and not > 0) & inconclusive (CI not inside +/-5 pts and not > 0) & \tbd \\
 % num: har3.mistral7b.P4.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
 % num: har3.qwen7b.P4.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 % num: har3.llama8b.P4.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
@@ -900,7 +902,7 @@ P4 verdict & floor claim holds (both clauses) & floor claim holds (both clauses)
 % num: har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 % num: har3.llama8b.P5.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
 % num: har3.qwen14b.P5.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
-P5 verdict & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & binding not established (FPL <= 40\%, cost > 0 but CI includes 0) & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & \tbd \\
+P5 verdict & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & binding not established (FPL <= 40\%, cost > 0 but CI includes 0)$^{s}$ & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0) & binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0)$^{s}$ & \tbd \\
 % num: har3.mistral7b.P7.verdict | runs/20261103_211129_mistral7b_har3_confirmatory | str
 % num: har3.qwen7b.P7.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 % num: har3.llama8b.P7.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
@@ -1439,6 +1441,17 @@ is a heuristic. On some arms the first-mention diagnostic diverges from the pars
 often (per-run RESULTS.md), and it matches the human consensus on
 % num: calibration.sample60.parser_acc_vs_consensus | calibration | pct
 80.7\% of calibration replies (\S\ref{sec:setup}); parsed labels carry that error.
+\textbf{Scoring ambiguity.} It is highest for Qwen2.5-14B: in 13 of its 16 arms,
+% num: har3.qwen14b.parser_diagnostic.seq_only.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
+% num: har3.qwen14b.parser_diagnostic.conflict_stats.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
+% derived: 13 of 16 arms = Qwen-14B arms with parser_diagnostic rate >= 0.431 (all but their_full, their_full_perm, gtfirst_full)
+43--77\% of replies name a different candidate first than the parser reads, and its per-arm
+% derived: max |S2 - parser| raw_acc over Qwen-14B arms other than consistent_swap = demos_only 0.764 - 0.379 = 38.5 pts
+% num: s2.har3.qwen14b.arms.consistent_swap.raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+accuracies move by up to 38.5 points between the two scorers (66.7 on the consistent swap,
+from 0.0). Its cell-level conclusions are correspondingly low-confidence and are marked
+$\dagger$ in Table~\ref{tab:master}. Three registered verdicts are scorer-sensitive
+(Qwen-7B P3 and P5, Qwen-14B P5; \S\ref{sec:p6}).
 \textbf{Hypothesis provenance.} Our predictions were
 derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
 numbers are exploratory and are not reported as results. P1's reference arm and motion
