@@ -1204,11 +1204,8 @@ P3: \verdict{inconclusive (CI not inside +/-5 pts and not > 0)}, with
 $\Delta=1.1$ [$-$5.8, 8.6]\pts. \emph{Scorer-sensitive}: under the S2 bracket it would read
 % num: s2.har3.qwen7b.P3.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 \verdict{no leakage benefit (CI inside +/-5 pts)}
-% num: s2.har3.qwen7b.P3.delta_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: s2.har3.qwen7b.P3.delta_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: s2.har3.qwen7b.P3.delta_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
 % num: s2.har2.qwen7b.holm_all.families.P3.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
-($\Delta=1.7$ [$-$0.6, 4.0]\pts, $p_{\text{Holm}}=.032$). The registered verdict stands.
+($p_{\text{Holm}}=.032$). The registered verdict stands.
 % num: har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 P5: \verdict{binding not established (FPL <= 40\%, cost > 0 but CI includes 0)}, with shuffle cost
 % num: har3.qwen7b.P5.shuffle_cost_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
@@ -1217,11 +1214,8 @@ P5: \verdict{binding not established (FPL <= 40\%, cost > 0 but CI includes 0)},
 8.0 [0.0, 17.2]\pts. \emph{Scorer-sensitive}: under S2 it would read
 % num: s2.har3.qwen7b.P5.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 \verdict{binding supported (FPL <= 40\% and shuffle cost CI > 0)}
-% num: s2.har3.qwen7b.P5.shuffle_cost_cond.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: s2.har3.qwen7b.P5.shuffle_cost_cond.lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: s2.har3.qwen7b.P5.shuffle_cost_cond.hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
 % num: s2.har2.qwen7b.holm_all.families.P5.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
-(cost 10.3 [5.7, 15.5]\pts, $p_{\text{Holm}}=.004$). The registered verdict stands.
+($p_{\text{Holm}}=.004$). The registered verdict stands.
 % num: har3.qwen7b.P4.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
 P4: \verdict{floor claim holds (both clauses)}.
 
@@ -1310,12 +1304,8 @@ P5: \verdict{binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or s
 \emph{Scorer-sensitive}: under S2 it would read
 % num: s2.har3.qwen14b.P5.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
 \verdict{binding supported (FPL <= 40\% and shuffle cost CI > 0)}
-% num: s2.har3.qwen14b.P5.fpl_answered.est | runs/20261104_131516_qwen14b_har3_confirmatory | pct
-% num: s2.har3.qwen14b.P5.shuffle_cost_cond.est | runs/20261104_131516_qwen14b_har3_confirmatory | pct
-% num: s2.har3.qwen14b.P5.shuffle_cost_cond.lo | runs/20261104_131516_qwen14b_har3_confirmatory | pct
-% num: s2.har3.qwen14b.P5.shuffle_cost_cond.hi | runs/20261104_131516_qwen14b_har3_confirmatory | pct
 % num: s2.har2.qwen14b.holm_all.families.P5.p_holm | runs/20261104_141829_qwen14b_har2_confirmatory | p3
-(FPL 36.2\%, cost 25.9 [19.5, 32.8]\pts, $p_{\text{Holm}}=.004$). The registered verdict stands.
+($p_{\text{Holm}}=.004$). The registered verdict stands.
 % num: har3.qwen14b.P7.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
 P7: \verdict{not supported (label excess > position excess but CI includes 0)}.
 No family survives Holm under the registered parser (Table~\ref{tab:holm}). In the swap it labels both WU windows and
@@ -1573,23 +1563,8 @@ The remaining family and scale results will test how far each account generalise
 
 \appendix
 
-\section{Prompt excerpts (abbreviated, verbatim)}\label{app:prompts}
-One \arm{their_full} prompt (HAR-3cls, gt $=$ LAYING, $i=1$) and one \arm{randorder_full}
-prompt (HAR-2cls, gt $=$ WALKING, $i=1$; order [STANDING, WALKING], example bodies swapped),
-rendered by \texttt{scripts/make\_prompt\_excerpts.py}; each sha256 equals the stored one.
-Lines are only dropped (``...''), never rewritten.
-{\scriptsize
-\input{prompt_excerpts}
-}
-\arm{their_full}: as above. \arm{their_full_perm}: every option list in a seeded
-permutation. \arm{demos_only}: role and CoT removed. \arm{demos_only_heldout}: demo data
-from random other subjects (never user 1 or the test user). \arm{demos_only_shuffled}:
-printed labels deranged. \arm{seq_stats}: role, demos, CoT removed; \arm{stats_only} /
-\arm{seq_only}: additionally remove sequences / statistics. \arm{conflict_stats} /
-\arm{conflict_seq} / \arm{consistent_swap}: test-block statistics / sequences / both
-from a donor of the next class. 2-cls: \arm{gtfirst_full} is the baseline render;
-\arm{randorder_full} rewrites all option lists to a seeded order and swaps the two example
-bodies on an independent seeded coin; \arm{*_rand} arms randomise option order.
+\section{Prompt excerpts}\label{app:prompts}
+Verbatim abbreviated excerpts of one \arm{their_full} and one \arm{randorder_full} prompt, with an arm summary, are in the artifact (\texttt{paper/appendix\_A\_prompt\_excerpts.md}), generated by \texttt{scripts/make\_prompt\_excerpts.py}, which asserts each excerpted prompt's sha256 equals the stored one.
 
 \section{Amendment A1 (decision)}\label{app:a1}
 \textbf{A1 (2026-11-03T23:55Z).} With reference (seq\_stats\_rand) abstention rate r, P1's
