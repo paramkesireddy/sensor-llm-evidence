@@ -2,7 +2,12 @@
 
 Usage:
   uv run python scripts/make_results.py --llm-run runs/<llm run> [--llm-run ...] \
-      --classical-run runs/<classical run>
+      --classical-run runs/<classical run> [--calibration]
+
+--calibration adds the human-label parser calibration (sensorllm.analysis.calibration) from
+calibration/worksheet_A.csv, worksheet_B.csv and key_75.jsonl, parser preds read from runs/,
+as numbers.json ``calibration.*`` (source ``calibration_75``: worksheet + key sha256) and a
+DIAGNOSTICS.md section. scripts/make_numbers.sh is the full invocation used for the paper.
 
 Refuses runs without a complete, hash-matching MANIFEST (sensorllm.analysis.tables.load_run)
 and refuses to run from a tree with uncommitted changes outside runs/ and paper/, so every
@@ -12,6 +17,7 @@ number is reproducible from (run dir, run git SHA, analysis git SHA).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import subprocess
@@ -20,6 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sensorllm.analysis import calibration as CAL
 from sensorllm.analysis import diagnostics as D
 from sensorllm.analysis import tables as T
 
@@ -382,6 +389,50 @@ def render_descriptive(done: list, sha: str) -> str:
     return "\n".join(L) + "\n"
 
 
+# ------------------------------------------------------------------------- calibration
+def calibration(cdir: Path, runs_root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    files = {n: cdir / n for n in ("worksheet_A.csv", "worksheet_B.csv", "key_75.jsonl")}
+    key = [json.loads(x) for x in files["key_75.jsonl"].read_text().splitlines()]
+    res = CAL.analyse(CAL.read_csv(files["worksheet_A.csv"]), CAL.read_csv(files["worksheet_B.csv"]),
+                      key, CAL.load_parser_preds(key, runs_root))
+    src = {"run_dir": str(cdir), "run_type": "human_labels",
+           "parser_runs": sorted({k["run"] for k in key}),
+           **{f"{n}_sha256": hashlib.sha256(f.read_bytes()).hexdigest() for n, f in files.items()}}
+    lists = {"disagreements", "consensus_non_abstain"}
+    return {s: {k: v for k, v in d.items() if k not in lists} for s, d in res.items()} | {
+        "_lists": {s: {k: d[k] for k in lists if k in d} for s, d in res.items()}}, src
+
+
+def render_calibration(cal: dict[str, Any]) -> str:
+    s, c, al = cal["sample60"], cal["census"], cal["all75"]
+
+    def k(x: dict) -> str:
+        return f"{x['est']:.3f} [{x['lo']:.3f}, {x['hi']:.3f}] ({x['n_agree']}/{x['n']} agree)"
+    L = ["", "## Parser calibration: two blind human labelers (calibration/NOTES.md)", "",
+         ("Cohen's kappa, label set pooled over HAR-3cls and HAR-2cls (disjoint apart from "
+          "ABSTAIN); 95% percentile item-bootstrap CI. Labeler disagreements are listed, not "
+          "adjudicated."), "", "| set | pair | kappa [95% CI] |", "|---|---|---|",
+         f"| sample 60 | A vs B | {k(s['kappa_A_B'])} |",
+         f"| sample 60 | A vs parser | {k(s['kappa_A_parser'])} |",
+         f"| sample 60 | B vs parser | {k(s['kappa_B_parser'])} |",
+         f"| all 75 | A vs B | {k(al['kappa_A_B'])} |", "",
+         (f"Sample 60: labelers agree on {s['n_consensus']}; parser matches that consensus on "
+          f"{s['n_parser_matches_consensus']}/{s['n_consensus']} = "
+          f"{pct(s['parser_acc_vs_consensus'])}%. Labelers disagree on {s['n_labeler_disagree']}: "
+          + ", ".join(f"{d['item_id']} (A {d['A']}, B {d['B']})"
+                      for d in cal["_lists"]["sample60"]["disagreements"]) + "."),
+         "",
+         (f"Abstention census ({c['n']} parser abstentions): A labels ABSTAIN on {c['n_A_abstain']}, "
+          f"B on {c['n_B_abstain']}, both on {c['n_both_abstain']}; consensus on {c['n_consensus']}, "
+          f"parser matches it on {c['n_parser_matches_consensus']}. Consensus non-abstain: "
+          + (", ".join(f"{d['item_id']} ({d['label']})"
+                       for d in cal["_lists"]["census"]["consensus_non_abstain"]) or "none")
+          + ". Labeler disagreements: "
+          + (", ".join(f"{d['item_id']} (A {d['A']}, B {d['B']})"
+                       for d in cal["_lists"]["census"]["disagreements"]) or "none") + ".")]
+    return "\n".join(L) + "\n"
+
+
 # ------------------------------------------------------------------------- numbers.json
 def flatten(obj: Any, prefix: str = "") -> dict[str, Any]:
     out: dict[str, Any] = {}
@@ -402,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm-run", type=Path, action="append", required=True)
     ap.add_argument("--classical-run", type=Path, default=None)
     ap.add_argument("--numbers", type=Path, default=Path("paper/numbers.json"))
+    ap.add_argument("--calibration", action="store_true")
     ap.add_argument("--rewrite", type=Path, action="append", default=[],
                     help="run dir whose existing RESULTS.md may be regenerated (explicit only)")
     a = ap.parse_args(argv)
@@ -470,8 +522,16 @@ def main(argv: list[str] | None = None) -> int:
                 h3 = by_model[run.manifest["model"]]["har3"][0]
                 p = {**prov, "also": h3.name, "also_git_sha": h3.manifest["git_sha"]}
             numbers[f"{task}.{run.manifest['model']}.{k}"] = {"value": v, **p}
+    diag = render_descriptive(done, sha)
+    if a.calibration:
+        cal, cal_src = calibration(Path("calibration"), Path("runs"))
+        sources["calibration_75"] = {**cal_src, "git_sha": sha}
+        for k, v in flatten({kk: vv for kk, vv in cal.items() if kk != "_lists"}).items():
+            if v is not None and not isinstance(v, str):
+                numbers[f"calibration.{k}"] = {"value": v, "run": "calibration_75", "git_sha": sha}
+        diag += render_calibration(cal)
     a.numbers.parent.mkdir(parents=True, exist_ok=True)
-    (a.numbers.parent / "DIAGNOSTICS.md").write_text(render_descriptive(done, sha))
+    (a.numbers.parent / "DIAGNOSTICS.md").write_text(diag)
     print(f"wrote {a.numbers.parent / 'DIAGNOSTICS.md'}")
     a.numbers.write_text(json.dumps(
         {"generated_at": datetime.now(UTC).isoformat(timespec="seconds"),

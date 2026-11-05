@@ -47,3 +47,13 @@ calibration/answers_60_B.txt` (run by the analyst). It refuses to compute anythi
 both files have all 60 labels, each valid for its item, then
 reports human–human Cohen's kappa and each labeler's agreement with the parser.
 Filled answer files are kept out of git (`.gitignore`).
+
+## Clarification C1 — 2026-11-05 (issued after validation, before any kappa was computed)
+Validation of the filled CSV worksheets (`worksheet_A.csv`, `worksheet_B.csv`, 75 rows)
+flagged 3 cells whose label was not among that row's options (`WALKING` on 3-class rows:
+one cell in A, two in B, one item shared). No agreement statistic had been computed. Coding
+rule, applied by each labeler to their own flagged cells only, independently:
+- a final answer outside the row's candidate set = `ABSTAIN`;
+- if a re-read finds the reply does commit to one of the row's candidates, label that candidate.
+No other cell was changed (checked: every non-label cell is byte-identical to the blank
+template, and per-labeler label counts moved only by the flagged cells).
