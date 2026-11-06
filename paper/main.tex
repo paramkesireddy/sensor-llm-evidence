@@ -117,7 +117,7 @@ When the evaluation pool supplies a near-duplicate of the test item, high accura
 leakage rather than skill~\cite{kapoor2023leakage}. These are instances of \emph{shortcut
 learning}: solving a benchmark through cues that predict the label in the benchmark but not
 in deployment~\cite{geirhos2020shortcut,gururangan2018annotation,mccoy2019right}. If an
-LLM--sensor accuracy rests on such a cue, it will not transfer to unseen subjects, and the
+LLM--sensor accuracy rests on such a cue, it need not transfer to unseen subjects, and the
 headline number does not reveal it.
 
 Our objective is to determine which channels a reported LLM--sensor accuracy actually
@@ -139,7 +139,7 @@ interventions that remove, replace or permute exactly one channel on identical t
 the statistical plan before any confirmatory run~\cite{vanmiltenburg2021preregistering}, and
 disclose every later amendment. \emph{To separate model behaviour from scoring artefacts}, we
 calibrate the answer parser against two blind human labelers. \emph{To test whether the
-answers generalise}, we run the same grid on open-weight LLMs from two families at matched
+answers generalise}, we run the same grid on open-weight LLMs from three families at matched
 size and at two sizes within one family.
 
 \textbf{Contributions.}
