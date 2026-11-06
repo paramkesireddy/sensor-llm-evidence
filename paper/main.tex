@@ -312,7 +312,7 @@ accuracy. We reproduce what the released code does, not what the paper text stat
 (e.g.\ the effective sampling rate), and log each such choice as a deviation.
 
 % =====================================================================================
-\section{Identification Methodology}\label{sec:method}
+\section{Methodology}\label{sec:method}
 
 \textbf{Channel model.} We write a prompt as
 $P = (\rho, K, D, x_{\text{seq}}, x_{\text{stats}}, F)$: role text $\rho$, domain
@@ -320,9 +320,8 @@ knowledge $K$, demonstrations $D=\{(d_c, \ell_c)\}$ with data $d_c$ and printed 
 $\ell_c$, the test item's raw sequences $x_{\text{seq}}$ and summary statistics
 $x_{\text{stats}}$, and format $F$ (option lists, their order, example order, CoT
 scaffold). Each arm applies one operator $T_a$ to the baseline render $P_0$ of the same item
-and leaves every other component byte-identical. Table~\ref{tab:ident} lists the arms. Its rows for
-arms that lacked a registered entry were added by amendment A2, which documents them
-and changes no prediction or threshold.
+and leaves every other component byte-identical. Table~\ref{tab:ident} lists the arms and the
+channel each operator edits.
 Examples: $T_{\text{heldout}}$ replaces $D$'s data with segments from other subjects;
 $T_{\text{shuffle}}$ applies a derangement $\pi$ to the printed labels,
 $\ell_c \mapsto \ell_{\pi(c)}$; $T_{\text{conflict-stats}}$ replaces $x_{\text{stats}}$ with
@@ -350,54 +349,47 @@ excess $>$ position excess with a paired-bootstrap CI excluding zero.
 \textbf{Pre-registration.} Predictions P1--P7, decision rules and the statistical plan were
 frozen in a version-controlled pre-registration and tagged before any confirmatory run.
 The harness refuses to start a confirmatory run unless that tag is an ancestor of the
-checked-out commit. Amendment A1 (Appendix~\ref{app:a1}) clarifies the P1 abstention clause
+checked-out commit. Amendment A1 clarifies the P1 abstention clause
 and only tightens it. A2 adds descriptive identification rows. A3 reinterprets P2: the
 consistent swap holds only two distinct prompts per donor row, so its rates are read as
 per-window labelings rather than a ceiling; no prediction or threshold changes. A3 was
-written after four models' swap data were visible, and each amendment discloses what was visible. Where the frozen text leaves a
+written after four models' swap data were visible. A4 registers the extended parser
+calibration and a secondary scorer (\S\ref{sec:setup}) before any full run was re-scored.
+Each amendment, verbatim with what was visible, is in \texttt{prereg/AMENDMENTS.md}. Where the frozen text leaves a
 choice open, we fixed an operationalization before analysis and mark it [op]. Two of
 these bear on the Holm inputs and verdicts reported here. (i) P1's inconsistency-handling
 criterion must hold in \emph{both} conflict arms, mirroring ``BOTH'' in the motion-veto
 clause. (ii) P1's Holm input is the intersection--union $p$: the maximum over the two arms
 of the exact one-sided binomial $p$ for $H_0\colon P(\pred{WALKING}\mid\text{answered})\le 0.65$.
-The full [op] list is in Appendix~\ref{app:op}.
+The full [op] list is in the artifact (\texttt{paper/OPERATIONALIZATION.md}).
 
-\begin{table*}[t]
-\caption{Identification table, verbatim from the pre-registration's \texttt{IDENTIFICATION.md}.
-Rows above the rule are frozen at the pre-registration tag. Rows below were added by amendment
-A2: descriptive documentation of registered arms, with no prediction or threshold
-changes.}\label{tab:ident}
+\begin{table}[t]
+\caption{Arms, condensed: the operator applied to the baseline render and the channel it edits
+(\textcircled{\scriptsize 1}~signal, \textcircled{\scriptsize 2}~statistics,
+\textcircled{\scriptsize 3}~demonstrations, \textcircled{\scriptsize 4}~format). The authoritative,
+verbatim identification table (what each arm identifies, holds fixed, and its residual
+confounds) is \texttt{prereg/IDENTIFICATION.md} at tag \texttt{v0-prereg}; amendment A2 added rows
+for registered arms that lacked one.}\label{tab:ident}
 \footnotesize
-\begin{tabularx}{\textwidth}{@{}p{3.1cm}XXX@{}}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{2.55cm}X>{\raggedright\arraybackslash}p{1.25cm}@{}}
 \toprule
-Arm & Identifies & Holding fixed & Residual confounds \\
+Arm & Operator (channel) & Used for \\
 \midrule
-% src: prereg/IDENTIFICATION.md (frozen v0-prereg row)
-example-order invariant & in 3-cls, example position $\perp$ gt (candidate order fixed) & --- & label identity confounded with LIST POSITION \\
-% src: prereg/IDENTIFICATION.md (frozen v0-prereg row)
-candidate-order permutation (their\_full\_perm; P7, advisor-approved 2026-11-03) & separates label-semantics from position effects & same items, same demos & adds one arm per model \\
-% src: prereg/IDENTIFICATION.md (frozen v0-prereg row)
-gtfirst\_full vs randorder\_full (2-cls) & the TOTAL format-position leak: option order + example position, jointly (randorder\_full rewrites all 4 option lists to a seeded order and, on an independent seeded coin, swaps the two example bodies; headers stay sequential) & same items, same demo segments, same slot whitespace & option-order and example-position effects not separated by this delta (meta.order / meta.example\_swap allow a post-hoc split) \\
-\midrule
-% src: prereg/IDENTIFICATION.md (A2 row)
-their\_full (3-cls) & the baseline render: reference for P4 clause 2 and P7 & --- & all channels present at once \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-demos\_only vs demos\_only\_heldout (3-cls; P3) & benefit of the baseline's adjacent-segment demos over one random demo per class from users other than the test user and user 1 & role and CoT removed in both; same test block, option lists, demo slots & heldout demos differ in subject AND in temporal adjacency; one seeded draw per item \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-demos\_only\_shuffled vs demos\_only (3-cls; P5) & label-data binding vs printed-label copying: the same demo segments shown under a seeded derangement of the three labels (meta.label\_map) & role and CoT removed; same demo data and test block & one of the two 3-derangements per item; demo position and label move together \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-seq\_stats, stats\_only, seq\_only (3-cls) & test-block evidence without demos: raw sequences + statistics, statistics only, sequences only & role, demos and CoT removed in all three; same test item & removing a channel also shortens the prompt \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-conflict\_stats / conflict\_seq (3-cls) & which test-block channel drives the prediction when they disagree: statistics (resp. raw sequence) lines replaced by those of a donor segment & seq\_stats frame (no role, demos, CoT); the other channel from the gt segment & donor = next class cyclically, first segment of a different user; one donor class per gt (meta.stats\_class / meta.seq\_class) \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-consistent\_swap (3-cls; P2) & the ceiling: both test-block channels from the donor segment, so P(pred = donor) bounds conflict-arm donor rates & seq\_stats frame; same donor rule as the conflict arms & donor class fixed per gt, so the ceiling is per (gt, donor) pair \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-seq\_stats\_rand (2-cls; P1 reference) & consistent reference for P1: seq\_stats frame with both option lists in a seeded 50/50 GT-first/GT-second order (meta.order) & role, demos, CoT removed; test item & --- \\
-% src: prereg/IDENTIFICATION.md (A2 row)
-conflict\_stats\_rand / conflict\_seq\_rand (2-cls; P1) & motion-veto vs inconsistency handling: as conflict\_stats / conflict\_seq on 2 classes (donor = the other class) with seeded option order & seq\_stats\_rand frame and order rule & exactly one channel carries WALKING data, so ''following motion'' = pred == WALKING; direction = which channel was transplanted \\
+% src: prereg/IDENTIFICATION.md (condensed; authoritative verbatim table at v0-prereg + A2 rows)
+\arm{their_full}, \arm{gtfirst_full} & none: baseline render (3-cls, 2-cls) & reference; P4, P7 \\
+\arm{their_full_perm} & permute candidate order (\textcircled{\scriptsize 4}) & P7 \\
+\arm{randorder_full} & seeded option order + example-body swap (\textcircled{\scriptsize 4}) & \S\ref{sec:format} \\
+\arm{demos_only} & remove role and CoT (\textcircled{\scriptsize 4}) & P3, P5 base \\
+\arm{demos_only_heldout} & demo data from other subjects (\textcircled{\scriptsize 3}) & P3 \\
+\arm{demos_only_shuffled} & derange printed demo labels (\textcircled{\scriptsize 3}) & P5 \\
+\arm{seq_stats}, \arm{stats_only}, \arm{seq_only} & remove demos (\textcircled{\scriptsize 3}); then sequences (\textcircled{\scriptsize 1}) or statistics (\textcircled{\scriptsize 2}) & no-demo evidence \\
+\arm{conflict_stats}, \arm{conflict_seq} & replace \textcircled{\scriptsize 2} / \textcircled{\scriptsize 1} with a donor's & channel conflict \\
+\arm{consistent_swap} & replace \textcircled{\scriptsize 1} and \textcircled{\scriptsize 2} with a donor's & window labels (A3) \\
+\arm{seq_stats_rand} & no demos; seeded option order (\textcircled{\scriptsize 4}) & P1 reference \\
+\arm{conflict_stats_rand}, \arm{conflict_seq_rand} & as the conflict arms, 2 classes, seeded order & P1 \\
 \bottomrule
 \end{tabularx}
-\end{table*}
+\end{table}
 
 % =====================================================================================
 \section{Experimental Setup}\label{sec:setup}
