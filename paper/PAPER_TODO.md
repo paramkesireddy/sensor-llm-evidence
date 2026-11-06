@@ -1,5 +1,11 @@
 # PAPER_TODO — gaps between paper/main.tex and a submittable draft
 
+## PENDING BLOCKS (paper/pending/; not in main.tex)
+- [ ] Revised abstract (advisor A1–A11): `paper/pending/abstract_v1.tex`, numbers traced (checker passes on the
+  file). Swap into main.tex AND update CMT #451 only after the Nov 9 32B cutoff fixes \NModels; regenerate the
+  floor/best-arm range and scorer-sensitive count first if 32B lands.
+- [ ] GenAI disclosure: `paper/pending/genai_disclosure.tex` — AUTHOR-EDIT-REQUIRED; place after References.
+
 ## BLOCKING
 - [ ] **BLOCKING:** swap in an anonymous.4open.science link before submission (Appendix D, Reproduction).
   Appendix A (verbatim prompt excerpts + arm summary) now lives ONLY in the artifact

@@ -1,0 +1,38 @@
+% PENDING BLOCK — revised abstract (advisor comments A1–A11). NOT in main.tex.
+% Do not swap in, and do not touch CMT, until the Nov 9 Qwen2.5-32B cutoff fixes the model
+% count (PI ruling 2026-11-06). At swap time: set \NModels, re-run check_paper_numbers on
+% this file, and replace the registered abstract in main.tex + CMT #451 together.
+% Numbers here are as of the four-model grid; if 32B lands, the floor/best-arm range and
+% the scorer-sensitive count must be regenerated before use.
+% \NModels is set at the Nov 9 cutoff: four (no 32B) or five.
+\providecommand{\NModels}{\textbf{[N]}}
+\begin{abstract}
+Large language models (LLMs) are increasingly reported to reason over IoT sensor data,
+with recent frameworks claiming gains in human activity recognition and heartbeat anomaly
+detection. These claims matter most in high-stakes health and industrial-safety monitoring,
+where a model must work on subjects and devices it has never seen. Such frameworks share a
+pipeline: sensor windows are summarized by external tools, paired with retrieved labelled
+demonstrations, and wrapped in a prompt template with answer options. A reported accuracy
+can therefore come from the signal, the precomputed statistics, the demonstrations, or cues
+in the answer format; knowing which one carries the score tells deployers whether it will
+transfer and tells reviewers what to check. We audit a prominent framework's released code
+at a pinned commit. The demonstration for the true class is the test window's neighbouring
+% src: tests/test_protocol.py SAME_USER_ADJACENCY_BASIC = (0.75, 0.84) (loader oracle; Table 1 row [d])
+segment, from the same subject in 75--84\% of basic-class items, and the binary task lists
+the correct answer first. We then pre-register predictions, decision rules and an analysis
+plan, and run single-edit prompt interventions (held-out and label-shuffled demonstrations,
+channel-conflict and consistent-swap prompts, answer-order permutations) on identical items
+across \NModels{} open-weight LLMs, with a two-labeler calibration of the answer parser.
+% num: har3.mistral7b.P4.nearest_exemplar_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+A nearest-exemplar rule using only the prompt's own statistics reaches 92.0\% on the
+% num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
+% num: har3.qwen14b.P4.best_llm_raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+three-class task, against 47.7--72.4\% for the models' best prompts. Which channels drive
+predictions differs by model family; the same answer-order regularity moves accuracy in
+% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
+% num: har2.llama8b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261104_024657_llama8b_har2_confirmatory | pct
+opposite directions for different models ($+$9.0 vs.\ $-$15.0 points); and, by the
+% derived: 3 = scorer-sensitive verdicts in paper/DIAGNOSTICS.md "Dual scoring" table (Qwen-7B P3, P5; Qwen-14B P5)
+calibration, three registered verdicts depend on how replies are scored. We release the
+harness and a reviewer checklist.
+\end{abstract}
