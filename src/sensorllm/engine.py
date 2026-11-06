@@ -72,6 +72,7 @@ class ModelConfig:
     max_new_tokens: int
     temperature: float
     max_model_len: int | None = None  # optional engine cap; None = model's native length
+    tensor_parallel_size: int = 1  # >1 only for models that cannot fit one shared card (qwen32b)
 
 
 class ContextLengthError(RuntimeError):
@@ -104,13 +105,18 @@ def _jsonable(v: Any) -> Any:
 
 
 def engine_settings_from(constructor_args: dict[str, Any], vllm_config: Any,
-                         sampling: dict[str, Any], vllm_version: str) -> dict[str, Any]:
-    """MANIFEST ``engine_settings``: constructor kwargs + resolved vLLM values + sampling."""
+                         sampling: dict[str, Any], vllm_version: str,
+                         launch: dict[str, Any] | None = None) -> dict[str, Any]:
+    """MANIFEST ``engine_settings``: constructor kwargs + resolved vLLM values + sampling, plus
+    the launch context (tensor_parallel_size, GPU set, per-card free memory before load)."""
     resolved = {k: _jsonable(getattr(getattr(vllm_config, sec), attr)) for k, sec, attr in _RESOLVED}
-    return {"vllm_version": vllm_version,
-            "constructor_args": {k: _jsonable(v) for k, v in constructor_args.items()},
-            "resolved": resolved,
-            "sampling": {k: _jsonable(v) for k, v in sampling.items()}}
+    out = {"vllm_version": vllm_version,
+           "constructor_args": {k: _jsonable(v) for k, v in constructor_args.items()},
+           "resolved": resolved,
+           "sampling": {k: _jsonable(v) for k, v in sampling.items()}}
+    if launch is not None:
+        out["launch"] = launch
+    return out
 
 
 def context_check(prompt_lens: Sequence[int], max_new_tokens: int, max_model_len: int) -> dict:
@@ -138,7 +144,10 @@ def load_model_config(path: str | Path) -> ModelConfig:
         max_new_tokens=int(raw["max_new_tokens"]),
         temperature=float(raw["temperature"]),
         max_model_len=None if raw.get("max_model_len") is None else int(raw["max_model_len"]),
+        tensor_parallel_size=int(raw.get("tensor_parallel_size", 1)),
     )
+    if cfg.tensor_parallel_size < 1:
+        raise ValueError(f"{path}: tensor_parallel_size must be >= 1")
     if cfg.max_model_len is not None and cfg.max_model_len <= cfg.max_new_tokens:
         raise ValueError(f"{path}: max_model_len must exceed max_new_tokens")
     if cfg.revision == "PIN_ME" or len(cfg.revision) != 40:
@@ -158,6 +167,42 @@ def check_single_gpu() -> str:
     return cvd.strip()
 
 
+def check_gpus(tensor_parallel_size: int) -> list[str]:
+    """Validate CUDA_VISIBLE_DEVICES for ``tensor_parallel_size`` and return the GPU indices.
+
+    TP=1: exactly one explicit GPU (``check_single_gpu``, unchanged). TP>1 (PI scope change
+    2026-11-06): exactly ``tensor_parallel_size`` explicit, distinct, non-negative integer indices.
+    """
+    if tensor_parallel_size == 1:
+        return [check_single_gpu()]
+    cvd = os.environ.get("CUDA_VISIBLE_DEVICES") or ""
+    idx = [x.strip() for x in cvd.split(",")]
+    if (len(idx) != tensor_parallel_size or not all(x.isdigit() for x in idx)
+            or len(set(idx)) != len(idx)):
+        raise RuntimeError(f"tensor_parallel_size={tensor_parallel_size} needs exactly that many explicit, "
+                           f"distinct GPU indices in CUDA_VISIBLE_DEVICES (got {cvd!r})")
+    return idx
+
+
+def parse_gpu_free(nvidia_smi_csv: str) -> dict[str, dict[str, int]]:
+    """Parse ``nvidia-smi --query-gpu=index,memory.free,memory.total --format=csv,noheader,nounits``."""
+    out = {}
+    for line in nvidia_smi_csv.strip().splitlines():
+        i, free, total = (x.strip() for x in line.split(","))
+        out[i] = {"free_mib": int(free), "total_mib": int(total)}
+    return out
+
+
+def gpu_free(indices: Sequence[str]) -> dict[str, dict[str, int]]:
+    """Per-card free/total memory via nvidia-smi (no CUDA context is created in this process)."""
+    import subprocess
+
+    res = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.free,memory.total",
+                          "--format=csv,noheader,nounits", "-i", ",".join(indices)],
+                         capture_output=True, text=True, check=True)
+    return parse_gpu_free(res.stdout)
+
+
 def _load_hf_token(env_path: Path = Path(".env")) -> None:
     """Export HF_TOKEN from .env if not already set. Never prints the value."""
     if os.environ.get("HF_TOKEN") or not env_path.exists():
@@ -173,8 +218,12 @@ def _load_hf_token(env_path: Path = Path(".env")) -> None:
 class Engine:
     """Batched greedy text generation backed by vLLM."""
 
-    def __init__(self, config: ModelConfig, gpu_memory_utilization: float | None = None) -> None:
-        check_single_gpu()
+    def __init__(self, config: ModelConfig, gpu_memory_utilization: float | None = None,
+                 tensor_parallel_size: int | None = None) -> None:
+        tp = tensor_parallel_size or config.tensor_parallel_size
+        gpus = check_gpus(tp)
+        # measured before vLLM loads anything (nvidia-smi; no CUDA context in this process)
+        self.launch = {"tensor_parallel_size": tp, "gpus": gpus, "per_card": gpu_free(gpus)}
         if not os.environ.get("HF_HOME"):
             raise RuntimeError("HF_HOME is unset; it must point at the project hf_cache")
         _load_hf_token()
@@ -190,6 +239,7 @@ class Engine:
             gpu_memory_utilization=self.gpu_memory_utilization,
             disable_log_stats=False,  # needed for RequestOutput.metrics (latency)
             **({"max_model_len": config.max_model_len} if config.max_model_len else {}),
+            **({"tensor_parallel_size": tp} if tp > 1 else {}),
         )
         self.llm = LLM(**self.constructor_args)
         self.tokenizer = self.llm.get_tokenizer()
@@ -237,7 +287,7 @@ class Engine:
         import vllm
 
         return engine_settings_from(self.constructor_args, self.llm.llm_engine.vllm_config,
-                                    self.sampling_args, vllm.__version__)
+                                    self.sampling_args, vllm.__version__, launch=self.launch)
 
     def engine_meta(self) -> dict[str, Any]:
         """Versions and hardware needed to reproduce a run."""
@@ -262,11 +312,14 @@ class Engine:
         }
 
 
-def load_engine(model_cfg_path: str | Path, gpu_memory_utilization: float | None = None) -> Engine:
-    """Read the model YAML and construct the vLLM engine (one explicit GPU only).
+def load_engine(model_cfg_path: str | Path, gpu_memory_utilization: float | None = None,
+                tensor_parallel_size: int | None = None) -> Engine:
+    """Read the model YAML and construct the vLLM engine (one explicit GPU, or exactly
+    tensor_parallel_size explicit GPUs when TP > 1).
 
     ``gpu_memory_utilization`` overrides the 0.85 default (instrument-validation knob for
     cohabiting a shared GPU); the value used is recorded in ``engine_meta``.
     """
-    check_single_gpu()
-    return Engine(load_model_config(model_cfg_path), gpu_memory_utilization)
+    cfg = load_model_config(model_cfg_path)
+    check_gpus(tensor_parallel_size or cfg.tensor_parallel_size)
+    return Engine(cfg, gpu_memory_utilization, tensor_parallel_size)

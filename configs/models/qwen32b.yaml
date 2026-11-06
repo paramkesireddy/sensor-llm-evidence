@@ -3,3 +3,6 @@ revision: 5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd
 dtype: bfloat16
 max_new_tokens: 1024
 temperature: 0.0
+# PI scope change 2026-11-06 (audit/DEVIATIONS.md): run with tensor parallelism on shared cards.
+tensor_parallel_size: 4
+max_model_len: 8192

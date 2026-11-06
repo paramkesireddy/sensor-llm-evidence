@@ -300,6 +300,7 @@ def run(
     data_root: Path | None = None,
     engine_factory: Callable[..., EngineLike] | None = None,
     gpu_mem_util: float | None = None,
+    tensor_parallel_size: int | None = None,
 ) -> Path:
     """Run every (arm, item) job not already recorded; return the run directory."""
     model_cfg, task_cfg = Path(model_cfg), Path(task_cfg)
@@ -373,7 +374,8 @@ def run(
 
     try:
         _execute(manifest, manifest_path, session, results_path, todo_items, arms, cands,
-                 model_cfg, model_name, task_name, data_root, engine_factory, gpu_mem_util)
+                 model_cfg, model_name, task_name, data_root, engine_factory, gpu_mem_util,
+                 tensor_parallel_size)
     except BaseException as e:
         try:  # best effort: never mask the original error
             session["ended_at"] = _now()
@@ -400,13 +402,18 @@ def _execute(
     data_root: Path | None,
     engine_factory: Callable[..., EngineLike] | None,
     gpu_mem_util: float | None,
+    tensor_parallel_size: int | None = None,
 ) -> None:
     data = load_hapt(Path(data_root or os.environ.get("SENSORLLM_DATA", REPO_ROOT / "data")) / "hapt")
 
     if engine_factory is None:
         from sensorllm.engine import load_engine as engine_factory  # lazy: vLLM import
     t0 = time.perf_counter()
-    engine = engine_factory(model_cfg, gpu_mem_util)
+    if tensor_parallel_size is not None:  # CLI override of the config's TP (recorded)
+        session["tensor_parallel_size_override"] = tensor_parallel_size
+        engine = engine_factory(model_cfg, gpu_mem_util, tensor_parallel_size=tensor_parallel_size)
+    else:
+        engine = engine_factory(model_cfg, gpu_mem_util)
     session["load_s"] = time.perf_counter() - t0
     print(f"engine loaded in {session['load_s']:.1f}s", flush=True)
 
