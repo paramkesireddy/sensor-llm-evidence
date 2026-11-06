@@ -207,71 +207,98 @@ Chain-of-thought scaffolds~\cite{wei2022cot} are standard in sensor prompts.
 precomputed statistics and same-subject demonstrations, on paired items so that each
 channel's effect is estimated on the same test set.
 
+\section{Framework Overview}\label{sec:framework}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/f0_framework.pdf}
+\caption{Overview. (a)~A generic LLM--sensor pipeline and the four evidence channels it places
+in the prompt (\textcircled{\scriptsize 1}--\textcircled{\scriptsize 4}); domain-knowledge
+retrieval (dashed) is part of the audited framework, but its knowledge base is not released
+and it is not evaluated. The LLM, answer parser and score form the scaffold around the
+reasoning model. (b)~Our audit $\to$ intervene $\to$ measure loop: each intervention operator
+edits exactly one channel on identical items, and effects are estimated pairwise under a
+pre-registered plan.}\label{fig:framework}
+\end{figure*}
+
+Figure~\ref{fig:framework} summarises the approach. Panel~(a) is the pipeline of
+\S1 with its four channels. Panel~(b) is our method, a loop of four steps.
+(1)~\emph{Audit}: check out the released code at a pinned commit, locate each protocol property
+by its code anchor, and reproduce it with an executable test (\S\ref{sec:audit}).
+(2)~\emph{Threats}: each property that could let a model score without reading the signal
+becomes a validity threat and is mapped to the channel it acts through.
+(3)~\emph{Intervene}: each threat is targeted by an operator that removes, replaces or permutes
+exactly one channel and leaves the rest of the prompt byte-identical (\S\ref{sec:method}).
+(4)~\emph{Measure}: every arm runs on the same items, effects are paired differences judged
+against pre-registered decision rules with multiplicity control, and the answer parser is
+calibrated against human labels (\S\ref{sec:setup}). Findings can suggest new threats (dotted
+arrow); any such follow-up is reported as a disclosed amendment or as descriptive.
+We report properties of the baseline protocol factually, with code locations and without
+inference about intent, and model behaviour under interventions as mechanism.
+
 \section{Audit of the Baseline Protocol}\label{sec:audit}
 
-We audited the baseline framework~\cite{an2026iotllm} at its public commit
-\texttt{1af61d1}\footnote{Full SHA
+\textbf{Why this framework.} We audit IoT-LLM~\cite{an2026iotllm} because its code is public,
+so every property can be checked rather than inferred; it is recent and reports substantial
+gains on activity recognition; and its pipeline exercises all four channels, which makes it a
+demanding case. It is an illustration, not a limit: the audit procedure and the intervention
+operators apply to any pipeline that builds a text prompt from sensor data. We call it the
+\emph{baseline framework}.
+\textbf{Why a pinned commit.} Released code changes, so a finding is checkable only against a
+fixed version. We audit commit \texttt{1af61d1}\footnote{Full SHA
 \texttt{1af61d1becdebfd9c32bc63f2c2943ffd9781c13}. The two prompt-construction files are
-vendored byte-for-byte in our harness, with their sha256 recorded.}.
-Hereafter we refer to it as ``the baseline framework''.
-We use the HAR task on the UCI smartphone dataset with postural
-transitions~\cite{reyesortiz2015hapt}. Table~\ref{tab:audit} lists the properties we found. Each one is reproduced
-by an oracle test in our harness, and each one became an intervention target or a logged
-deviation.
-Every upstream location in Table~\ref{tab:audit} comes from the harness's generated audit
-record. A script checks out the pinned commit and locates each claim's anchor string by
-fixed-string search; a claim whose anchor is not found is withdrawn.
+vendored byte-for-byte in our harness, with their sha256 recorded.} on the HAR task with the
+UCI smartphone dataset with postural transitions~\cite{reyesortiz2015hapt}.
+\textbf{Procedure and terms.} A script checks out the pinned commit and locates each claim's
+anchor string by fixed-string search; a claim whose anchor is not found is withdrawn. Each
+property is then reproduced by an \emph{oracle test}, an executable assertion that recomputes
+the property from the loaded data or rendered prompts and must pass before any experiment
+runs. Each property becomes an \emph{intervention target}, which an arm of
+\S\ref{sec:method} removes or permutes to measure its effect, or a \emph{logged deviation}, a
+documented, deliberate departure from the released code (e.g.\ greedy decoding).
 % src: audit/AUDIT.md summary table (claims a-l found; m NOT FOUND)
 Twelve of the thirteen anchors were found. The per-class cap's code anchor (claim [m]) was
 not, so that row rests on the baseline paper's own text and on our loader oracle instead.
+Table~\ref{tab:audit} lists the properties.
 
 \begin{table*}[t]
-\caption{Audit of the baseline protocol at upstream commit \texttt{1af61d1}. Locations are
-\texttt{file:line} in the upstream tree, taken from the generated audit record (claim letters in
-brackets); \texttt{gp} $=$ \texttt{common/generate\_prompt.py}. Same-subject and same-session rates are
-over evaluation items $i=1..n$ (test $=$ segment $i$, demonstration $=$ segment $i{+}1$),
-as asserted by the harness oracle tests.}\label{tab:audit}
+\caption{Audit of the baseline protocol at upstream commit \texttt{1af61d1}: \texttt{file:line}
+locations from the generated audit record (claim letters in brackets; \texttt{gp} $=$
+\texttt{common/generate\_prompt.py}). Rates are over evaluation items (test $=$ segment $i$,
+demonstration $=$ segment $i{+}1$), asserted by the oracle tests.}\label{tab:audit}
 \small
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}X >{\raggedright\arraybackslash}p{3.5cm}@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}X >{\raggedright\arraybackslash}p{3.3cm}@{}}
 \toprule
 Property & Observation & Location \\
 \midrule
-Ground-truth demonstration is the adjacent segment &
-The demonstration for the true class is segment $i{+}1$ of the same class list as test
-segment $i$, so it frequently comes from the same subject and session. Same-subject rate
+Adjacent-segment demonstration &
+The true-class demonstration is segment $i{+}1$ of the test segment's class list. Same subject:
 % src: tests/test_protocol.py:23-26 (SAME_USER_ADJ oracle) and :27-30 (SAME_SESSION_ADJ)
 WALKING 77\%, STANDING 75\%, LAYING 75\%, WALKING\_\allowbreak UPSTAIRS 84\%, LIE\_\allowbreak TO\_\allowbreak SIT 52.5\%;
-same-session rate 53\%, 50\%, 50\%, 67\%, 3.4\% respectively. &
+same session 53\%, 50\%, 50\%, 67\%, 3.4\%. &
 \texttt{gp:159} (2-cls), \texttt{gp:216} (3-cls) [d] \\
 Fixed contrast demonstrations &
-Every non-true-class demonstration is segment 0 of its class, which is exp01/user01 for
-all classes, so the contrast set is identical across items. &
-\texttt{gp:120} [e] \\
-GT-first option order (2-cls) &
-Every option list prints the true class first, \texttt{[ground\_ans, contract\_ans]},
-and the true-class example is always EXAMPLE1. & \texttt{gp:164, 181, 189, 204} [g] \\
-Stated vs.\ effective sampling rate &
+Every other-class demonstration is segment 0 (exp01/user01) of its class. & \texttt{gp:120} [e] \\
+GT-first order (2-cls) &
+The true class is listed first, and its example is always EXAMPLE1. & \texttt{gp:164, 181, 189, 204} [g] \\
+Sampling rate &
 % src: src/sensorllm/data/hapt.py:1-12 (stride 45 / 45//4 on 50 Hz raw); audit/DEVIATIONS.md row 1
-The prompt states 10\,Hz. The released loader takes every 45th sample of the 50\,Hz
-recording for basic classes and every 11th for transitions, i.e.\ about 1.1\,Hz and
-4.5\,Hz. & text \texttt{gp:167, 169} and 7 more [i]; loader \texttt{common/read\_data.py:293, 356--357} [c] \\
-Digit spacing absent &
-\texttt{format\_number} has its digit-spacing code commented out and returns
-\texttt{str(number)}, although the paper's prompt design describes digit spacing~\cite{an2026iotllm}. & \texttt{gp:104--112} [a] \\
+The prompt states 10\,Hz; the loader keeps every 45th (basic) or 11th (transition) sample of
+the 50\,Hz recording, i.e.\ about 1.1\,Hz and 4.5\,Hz. & \texttt{gp:167, 169} + 7 [i];
+\texttt{read\_data.py:293, 356--357} [c] \\
+Digit spacing &
+Described in the paper~\cite{an2026iotllm}; disabled in code (\texttt{str(number)}). & \texttt{gp:104--112} [a] \\
 Scoring and decoding &
-Replies are scored by a GPT-3.5-turbo judge (\texttt{eval\_by\_gpt}). Generation defaults to
-temperature 0.5. We score with a deterministic parser and decode greedily instead (logged
-deviations). & judge \texttt{common/utils.py:47--55} [l]; temperature \texttt{common/args.py:86--88} [b] \\
+GPT-3.5-turbo judge; temperature 0.5. We use a deterministic parser and greedy decoding
+(logged deviations). & \texttt{utils.py:47--55} [l]; \texttt{args.py:86--88} [b] \\
 Retrieval and other &
-The retrieval query embeds hand-written label rules; the retrieved-demonstration slot is
-commented out although \texttt{main.py} still wires the retriever. ECG prompts use the
-adjacent beat as demonstration; data paths are hard-coded. & [h] \texttt{imports.py:90}; [f] \texttt{gp:264}, \texttt{main.py:102--186}; [k] \texttt{gp:31--37, 296--301}; [j] \texttt{read\_data.py} \\
+Retrieval query embeds hand-written label rules; retrieved-demonstration slot commented out;
+ECG uses the adjacent beat; hard-coded paths. & [h] \texttt{imports.py:90}; [f] \texttt{gp:264}; [k] \texttt{gp:31--37}; [j] \\
 Per-class item cap &
-The baseline paper states ``100 per label''~\cite{an2026iotllm}. The released data hold 60
-LIE\_\allowbreak TO\_\allowbreak SIT segments, of which 58 are evaluable (items $i=1..n$
-with demonstration $i{+}1$), so that class contributes 58 items.
+The paper states ``100 per label''~\cite{an2026iotllm}; the data hold 60
+LIE\_\allowbreak TO\_\allowbreak SIT segments, 58 evaluable.
 % src: tests/test_loader.py:16 SEGMENT_COUNTS (LIE_TO_SIT 60); tests/test_protocol.py:21,62 LIE_TO_SIT_EVAL_CAP = 58 asserted on the loaded data; audit/AUDIT.md claim (m): code anchor "min(100" NOT FOUND at 1af61d1 (entry unchanged)
-& paper text~\cite{an2026iotllm}; loader oracle (\texttt{tests/test\_protocol.py}); code anchor not found [m] \\
+& paper text; loader oracle; anchor not found [m] \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -279,7 +306,7 @@ with demonstration $i{+}1$), so that class contributes 58 items.
 Two properties drive our design. First, the \emph{adjacent-segment demonstration}: a
 near-duplicate of the test window, often from the same subject, sits in the prompt with
 its label. A model, or a 1-NN rule, can match against it without reading anything that
-transfers to unseen subjects. Second, the \emph{GT-first option order}: in the 2-class
+transfers to unseen subjects, so accuracy may reflect matching rather than reasoning. Second, the \emph{GT-first option order}: in the 2-class
 task, the first listed option is always correct, so a position preference alone predicts
 accuracy. We reproduce what the released code does, not what the paper text states
 (e.g.\ the effective sampling rate), and log each such choice as a deviation.
