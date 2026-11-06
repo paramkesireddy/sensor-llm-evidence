@@ -83,3 +83,35 @@ def test_run_cli_gpus_validation():
                 ["--gpu", "0", "--gpus", "1,2"], ["--gpu", "0,1"]):
         with pytest.raises(SystemExit):
             m.main(base + bad)
+
+
+def _launcher():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("tpl", "scripts/tp_launcher.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_tp_select_four_cards_util_from_tightest_and_reserve():
+    m = _launcher()
+    G = 1024
+    st = {0: (40 * G, 80 * G, 50), 1: (36 * G, 80 * G, 0), 2: (45 * G, 80 * G, 9), 3: (79 * G, 80 * G, 0),
+          4: (20 * G, 80 * G, 0), 5: (38 * G, 80 * G, 0), 6: (5 * G, 80 * G, 0), 7: (10 * G, 80 * G, 0)}
+    s = m.select(st)
+    assert s["tp"] == 4 and s["gpus"] == [2, 0, 5, 1] and 3 not in s["gpus"]
+    assert s["util"] == 0.32  # (36 - 10) / 80 = 0.325 -> floor 0.32; every card keeps >= 10 GiB
+    assert all(st[g][0] / G - s["util"] * 80 >= 10 for g in s["gpus"])
+    assert s["fits"]  # 0.32*80 = 25.6 >= 61/4 + 7 = 22.25
+
+
+def test_tp_select_two_big_cards_and_no_fit():
+    m = _launcher()
+    G = 1024
+    st = {0: (60 * G, 80 * G, 0), 1: (70 * G, 80 * G, 0), 2: (20 * G, 80 * G, 0), 3: (80 * G, 80 * G, 0)}
+    s = m.select(st)
+    assert s["tp"] == 2 and s["gpus"] == [1, 0] and s["util"] == 0.62  # (60-10)/80
+    assert s["fits"]  # 49.6 >= 30.5 + 7
+    tight = {0: (29 * G, 80 * G, 0), 1: (30 * G, 80 * G, 0), 2: (28 * G, 80 * G, 0), 4: (22 * G, 80 * G, 0)}
+    s = m.select(tight)
+    assert s["tp"] == 4 and not s["fits"]  # (22-10)/80 = 0.15 -> 12 GiB < 22.25
