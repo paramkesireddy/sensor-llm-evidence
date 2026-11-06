@@ -1357,72 +1357,17 @@ which is unevaluated.}\label{fig:scale}
 % =====================================================================================
 \section{Discussion}\label{sec:discussion}
 
-\textbf{Mistral-7B: a scaffold-driven account.} Format position moves Mistral's predictions.
-% num: har3.mistral7b.P7.position_excess.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har2.mistral7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261103_231950_mistral7b_har2_confirmatory | pct
-The third-listed option is chosen 15.8\pts above chance, and randomising the 2-class format changes accuracy by $+$9.0\pts.
-% num: har3.mistral7b.P5.fpl_answered.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-Demonstration labels are followed at chance (33.9\%).
-% num: har2.mistral7b.arms.conflict_stats_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
-% num: har2.mistral7b.arms.conflict_seq_rand.raw_acc | runs/20261103_231950_mistral7b_har2_confirmatory | pct
-In the 2-class conflicts neither channel prevails: pred $=$ gt is 45.5\% and 52.0\%.
-Without demonstrations, accuracy does not clear chance:
-% num: har3.mistral7b.arms.seq_stats.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har3.mistral7b.arms.stats_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har3.mistral7b.arms.seq_only.raw_acc_lo | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-the lower CI bounds are 31.6, 28.7 and 31.0 for \arm{seq_stats}, \arm{stats_only} and \arm{seq_only}.
-Two Mistral diagnostics bound this account. In the 3-class conflicts it follows a
-transplanted sequence far more often than transplanted statistics
-% num: har3.mistral7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har3.mistral7b.P2_conflict.conflict_stats.pooled.p_donor | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-(60.9\% vs.\ 19.0\%).
-% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har3.mistral7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-In the consistent swap it labels the majority basic-class windows as their own class (94.8\% and 98.3\% of rows; Table~\ref{tab:windows}).
-
-\textbf{Qwen2.5-7B: a partial signal reader that cannot deploy the transition label.}
-% num: har2.qwen7b.arms.conflict_stats_rand.raw_acc | runs/20261104_001138_qwen7b_har2_confirmatory | pct
-% num: har3.qwen7b.P2_conflict.conflict_seq.pooled.p_donor | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-The raw sequence prevails over the statistics in both conflict directions on both tasks (e.g.\ 57.0\% on HAR-2cls, 64.9\% on HAR-3cls; \S\ref{sec:p6}).
-% num: har3.qwen7b.arms.seq_only.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-Sequence-bearing arms without demonstrations are above chance (47.7\%).
-% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LAYING<-WALKING_UPSTAIRS.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.LIE_TO_SIT<-LAYING.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: har3.qwen7b.P2_conflict.p2_ceiling.by_pair.WALKING_UPSTAIRS<-LIE_TO_SIT.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-In the consistent swap, Qwen follows a transplanted basic-class window in 96.6\% and 98.3\% of items but names neither LTS window LTS (0.0\%; Table~\ref{tab:windows}). It almost never predicts
-LTS under permutation either.
-% num: har3.qwen7b.P7.position_excess.est | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: har2.qwen7b.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.est | runs/20261104_001138_qwen7b_har2_confirmatory | pct
-Format position moves it little: position excess is $-$4.6\pts, and randomising the 2-class format changes accuracy by $+$3.0\pts.
-
-\textbf{Llama-3.1-8B: format-exploiting, partially label-following.} GT-first order raises
-Llama's 2-class accuracy:
-% num: har2.llama8b.arms.gtfirst_full.raw_acc | runs/20261104_024657_llama8b_har2_confirmatory | pct
-% num: har2.llama8b.arms.randorder_full.raw_acc | runs/20261104_024657_llama8b_har2_confirmatory | pct
-92.0\% with the true class listed first against 77.0\% randomised.
-% num: har2.llama8b.descriptive.option_position.conflict_stats_rand.p_first.est | runs/20261104_024657_llama8b_har2_confirmatory | pct
-% num: har2.llama8b.descriptive.option_position.conflict_stats_rand.p_first.lo | runs/20261104_024657_llama8b_har2_confirmatory | pct
-In a randomised conflict arm it picks the first-listed option in 62.0\% (lower bound 55.0).
-% num: har3.llama8b.P5.fpl_answered.lo | runs/20261104_021841_llama8b_har3_confirmatory | pct
-% num: har3.llama8b.P5.shuffle_cost_cond.lo | runs/20261104_021841_llama8b_har3_confirmatory | pct
-It is the one model whose demonstration labels carry measurable weight: follows-printed-label has a lower bound of 36.4\%, above chance, and the shuffle cost a lower bound of 5.2\pts.
-% num: har3.llama8b.arms.seq_stats.raw_acc_lo | runs/20261104_021841_llama8b_har3_confirmatory | pct
-Sequence and statistics together clear chance without demonstrations (lower bound 39.7), but neither does alone, and no channel prevails across the conflict arms.
-Its consistent-swap rows reflect how it labels specific windows (Table~\ref{tab:windows}).
-
-\textbf{Evidence use is family-dependent at matched scale.} Under identical prompts and items,
-the three 7--8B models differ in position sensitivity and in its direction, in whether
-demonstration labels carry weight, in whether sequence-bearing arms clear chance without
-demonstrations, and in which channel prevails under conflict (Table~\ref{tab:master}).
-Mistral and Qwen-7B label five of the six swap windows alike; Llama agrees with them on two
-(Table~\ref{tab:windows}). Headline accuracies do not reveal any of this:
-% num: har3.mistral7b.arms.their_full.raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct
-% num: har3.qwen7b.arms.their_full.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-% num: har3.llama8b.arms.their_full.raw_acc | runs/20261104_021841_llama8b_har3_confirmatory | pct
-\arm{their_full} is 47.7\%, 60.9\% and 53.4\%.
-% num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct
-No model approaches the matched-access floor of 92.0\% (P4 holds for all three). The trustworthy unit of evaluation is
-therefore a per-model channel audit, not a comparison of scores.
+\textbf{What the results mean.} At matched size the three 7--8B models reach their scores
+differently. Mistral-7B is scaffold-driven: list position and the 2-class format move its
+predictions, demonstration labels are followed at chance, and no arm without demonstrations
+clears chance (\S\ref{sec:mistral}). Qwen2.5-7B is a partial signal reader: the raw sequence
+prevails over the statistics in both conflict directions and sequence-bearing arms clear
+chance without demonstrations, but it almost never predicts LTS (\S\ref{sec:p6}).
+Llama-3.1-8B exploits answer format, gaining from GT-first order, and is the only model whose
+demonstration labels carry measurable weight (\S\ref{sec:format}, \S\ref{sec:p6}). Their
+headline accuracies reveal none of this, and none approaches the matched-access floor. The
+trustworthy unit of evaluation is therefore a per-model channel audit, not a comparison of
+scores.
 
 \textbf{Scorer sensitivity (descriptive).} The three scorer-sensitive verdicts (Qwen-7B P3
 and P5, Qwen-14B P5; \S\ref{sec:p6}) all strengthen under the S2 bracket: each moves from an
@@ -1431,11 +1376,64 @@ consistent with last-mention scoring errors acting as noise that attenuates pair
 toward the null. We state it as an observation only; it does not validate S2, whose
 calibration evidence is no better than the parser's (\S\ref{sec:setup}).
 
-\textbf{Measure the threat, do not assume its sign.} The audit flagged GT-first ordering as a
+\textbf{Scope.} We study HAR only; the baseline also covers ECG, which we scoped out. The
+models are open-weight and at most \PsixMaxScale, and all prompts come from one template
+family. The baseline's domain-knowledge retrieval is not evaluated: its knowledge base is not
+released, so that channel cannot be reproduced (Figure~\ref{fig:framework}, dashed).
+\PsixLimitation
+
+\textbf{Assumptions and trade-offs.} The channel model assumes each operator edits one
+channel, but removing a channel also shortens the prompt, and held-out demonstrations differ
+from adjacent ones in both subject and temporal adjacency; these contrasts bound rather than
+isolate a mechanism (\texttt{prereg/IDENTIFICATION.md} lists the residual confounds). Greedy
+decoding and a deterministic parser replace the baseline's sampled decoding and LLM judge:
+every reply is reproducible and auditable, at the cost of fidelity to the original evaluation.
+Paired items give power at modest $n$, but per-arm CIs remain wide (Table~\ref{tab:har3}), so
+we report intervals, not only verdicts.
+
+\textbf{Measurement limits.}\label{sec:limits} \textbf{Decode nondeterminism.}\label{sec:nondet} Greedy decoding in batched vLLM was not bitwise
+reproducible: in the
+% num: har2.mistral7b.descriptive.reorder_conditional.n_identical | runs/20261103_231950_mistral7b_har2_confirmatory | int
+55 HAR-2cls pairs whose two renders are byte-identical, the arms disagree in correctness on
+% num: har2.mistral7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261103_231950_mistral7b_har2_confirmatory | int
+% num: har2.qwen7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_001138_qwen7b_har2_confirmatory | int
+% num: har2.llama8b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_024657_llama8b_har2_confirmatory | int
+% num: har2.qwen14b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_141829_qwen14b_har2_confirmatory | int
+8, 13, 4 and 15 pairs (Mistral, Qwen-7B, Llama, Qwen-14B), with no direction departing from
+% num: har2.qwen14b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_141829_qwen14b_har2_confirmatory | p3
+1/2 (exact binomial $p\ge.118$). Paired tests operate on observed outcomes, so this noise
+enters McNemar and the bootstrap as discordance, and deltas of a few points are read on the
+pairs whose prompts differ (\S\ref{sec:format}). This is a post-hoc measurement: the
+pre-registration fixed greedy decoding but no determinism check.
+\textbf{Instrument.} The parser
+is a heuristic. On some arms the first-mention diagnostic diverges from the parsed label
+often (per-run RESULTS.md), and it matches the human consensus on
+% num: calibration.sample60.parser_acc_vs_consensus | calibration | pct
+80.7\% of calibration replies (\S\ref{sec:setup}); parsed labels carry that error.
+\textbf{Scoring ambiguity.} It is highest for Qwen2.5-14B: in 13 of its 16 arms,
+% num: har3.qwen14b.parser_diagnostic.seq_only.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
+% num: har3.qwen14b.parser_diagnostic.conflict_stats.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
+% derived: 13 of 16 arms = Qwen-14B arms with parser_diagnostic rate >= 0.431 (all but their_full, their_full_perm, gtfirst_full)
+43--77\% of replies name a different candidate first than the parser reads, and its per-arm
+% derived: max |S2 - parser| raw_acc over Qwen-14B arms other than consistent_swap = demos_only 0.764 - 0.379 = 38.5 pts
+% num: s2.har3.qwen14b.arms.consistent_swap.raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
+accuracies move by up to 38.5 points between the two scorers (66.7 on the consistent swap,
+from 0.0). Its cell-level conclusions are correspondingly low-confidence and are marked
+$\dagger$ in Table~\ref{tab:master}. Three registered verdicts are scorer-sensitive
+(Qwen-7B P3 and P5, Qwen-14B P5; \S\ref{sec:p6}).
+\textbf{Hypothesis provenance.} Our predictions were
+derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
+numbers are exploratory and are not reported as results. P1's reference arm and motion
+channel were defined by the PI after the aggregate per-arm table had been seen (amendment
+A1 discloses what was visible).
+
+\textbf{Implications for practitioners and reviewers.} The audit flagged GT-first ordering as a
 leak that should inflate accuracy. It did so for one model, did nothing measurable for
 another and deflated accuracy for the third (\S\ref{sec:format}). An enumerated validity
 threat is a hypothesis whose sign and size must be measured per model; it cannot be
 corrected after the fact, only removed by design.
+Figure~\ref{fig:checklist} distils the audit into questions a reviewer can ask of any
+LLM--sensor evaluation.
 
 \begin{figure}[t]
 \fbox{\begin{minipage}{0.95\columnwidth}\small
@@ -1458,69 +1456,10 @@ abstentions counted and reported?
 \caption{Checklist distilled from the audit and protocol.}\label{fig:checklist}
 \end{figure}
 
-% =====================================================================================
-\section{Limitations and Threats to Validity}\label{sec:limits}
-
-\textbf{Scope.} We study HAR only. The baseline also covers ECG, which we scoped out of
-this study. The models are open-weight and at most \PsixMaxScale, and all prompts come from one
-template family. \PsixLimitation \textbf{Instrument.} The parser
-is a heuristic. On some arms the first-mention diagnostic diverges from the parsed label
-often (per-run RESULTS.md), and it matches the human consensus on
-% num: calibration.sample60.parser_acc_vs_consensus | calibration | pct
-80.7\% of calibration replies (\S\ref{sec:setup}); parsed labels carry that error.
-\textbf{Scoring ambiguity.} It is highest for Qwen2.5-14B: in 13 of its 16 arms,
-% num: har3.qwen14b.parser_diagnostic.seq_only.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
-% num: har3.qwen14b.parser_diagnostic.conflict_stats.rate | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
-% derived: 13 of 16 arms = Qwen-14B arms with parser_diagnostic rate >= 0.431 (all but their_full, their_full_perm, gtfirst_full)
-43--77\% of replies name a different candidate first than the parser reads, and its per-arm
-% derived: max |S2 - parser| raw_acc over Qwen-14B arms other than consistent_swap = demos_only 0.764 - 0.379 = 38.5 pts
-% num: s2.har3.qwen14b.arms.consistent_swap.raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
-accuracies move by up to 38.5 points between the two scorers (66.7 on the consistent swap,
-from 0.0). Its cell-level conclusions are correspondingly low-confidence and are marked
-$\dagger$ in Table~\ref{tab:master}. Three registered verdicts are scorer-sensitive
-(Qwen-7B P3 and P5, Qwen-14B P5; \S\ref{sec:p6}).
-\textbf{Hypothesis provenance.} Our predictions were
-derived from a pilot on the same benchmark and are disclosed as pilot-derived. Pilot
-numbers are exploratory and are not reported as results. P1's reference arm and motion
-channel were defined by the PI after the aggregate per-arm table had been seen (amendment
-A1 discloses what was visible).
-
-\subsection{Measured decode nondeterminism}\label{sec:nondet}
-Pre-registration fixed greedy decoding (T=0) but stated no determinism assumption or
-check; this subsection is a post-hoc measurement. Each arm is one vLLM~0.33.0 batch with
-prefix caching on (the version default, as logged at engine start), and per-request
-scheduling within a batch is not recorded. In the 55 HAR-2cls pairs whose
-\arm{randorder_full} render is byte-identical to the GT-first one, the two arm batches
-% num: har2.mistral7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261103_231950_mistral7b_har2_confirmatory | int
-% num: har2.qwen7b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_001138_qwen7b_har2_confirmatory | int
-% num: har2.llama8b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_024657_llama8b_har2_confirmatory | int
-% num: har2.qwen14b.descriptive.reorder_conditional.n_identical_discordant | runs/20261104_141829_qwen14b_har2_confirmatory | int
-% derived: 8/55, 13/55, 4/55, 15/55 (n_identical = 55 in each har2 run)
-disagree in correctness on 8, 13, 4 and 15 pairs (14.5, 23.6, 7.3 and 27.3\%; Mistral,
-% num: har2.mistral7b.descriptive.reorder_conditional.identical.n_a_only | runs/20261103_231950_mistral7b_har2_confirmatory | int
-% num: har2.qwen7b.descriptive.reorder_conditional.identical.n_a_only | runs/20261104_001138_qwen7b_har2_confirmatory | int
-% num: har2.llama8b.descriptive.reorder_conditional.identical.n_a_only | runs/20261104_024657_llama8b_har2_confirmatory | int
-% num: har2.qwen14b.descriptive.reorder_conditional.identical.n_a_only | runs/20261104_141829_qwen14b_har2_confirmatory | int
-% num: har2.mistral7b.descriptive.reorder_conditional.identical.n_b_only | runs/20261103_231950_mistral7b_har2_confirmatory | int
-% num: har2.qwen7b.descriptive.reorder_conditional.identical.n_b_only | runs/20261104_001138_qwen7b_har2_confirmatory | int
-% num: har2.llama8b.descriptive.reorder_conditional.identical.n_b_only | runs/20261104_024657_llama8b_har2_confirmatory | int
-% num: har2.qwen14b.descriptive.reorder_conditional.identical.n_b_only | runs/20261104_141829_qwen14b_har2_confirmatory | int
-Qwen-7B, Llama, Qwen-14B), split GT-first-correct\,/\,randomised-correct as 2/6, 6/7, 3/1 and 11/4.
-% num: har2.mistral7b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261103_231950_mistral7b_har2_confirmatory | p3
-% num: har2.qwen7b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_001138_qwen7b_har2_confirmatory | p3
-% num: har2.llama8b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_024657_llama8b_har2_confirmatory | p3
-% num: har2.qwen14b.descriptive.reorder_conditional.identical_direction_binom_p | runs/20261104_141829_qwen14b_har2_confirmatory | p3
-No split departs from 1/2 (exact binomial $p=.289$, $1.000$, $.625$, $.118$).
-On HAR-3cls, prompts served byte-identically in two arms received different parsed
-% num: har3.mistral7b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261103_211129_mistral7b_har3_confirmatory | int
-% num: har3.qwen7b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261103_235056_qwen7b_har3_confirmatory | int
-% num: har3.llama8b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_021841_llama8b_har3_confirmatory | int
-% num: har3.qwen14b.descriptive.identical_prompts.n_repeated_prompts_with_disagreeing_preds | runs/20261104_131516_qwen14b_har3_confirmatory | int
-% num: har3.llama8b.descriptive.identical_prompts.n_prompts_served_more_than_once | runs/20261104_021841_llama8b_har3_confirmatory | int
-answers in 1, 7, 6 and 6 of 34.
-The paired tests operate on observed outcomes, so this noise enters McNemar and the
-bootstrap as discordance. A delta of a few points is therefore near the noise floor; where it
-is, we read it conditionally on the pairs whose prompts differ, as in \S\ref{sec:format}.
+\textbf{Future work.} Whether each account generalises is open: the 32B scale point, other
+families and larger models, the ECG task, and the knowledge channel once released can be
+tested with the same harness. The scoring results also argue for validating a scorer per
+model family before confirmatory runs.
 
 % =====================================================================================
 \section{Conclusion}
