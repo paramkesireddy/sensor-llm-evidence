@@ -6,6 +6,11 @@
   floor/best-arm range and scorer-sensitive count first if 32B lands.
 - [ ] GenAI disclosure: `paper/pending/genai_disclosure.tex` — AUTHOR-EDIT-REQUIRED; place after References.
 
+## Advisor v0 revision (2026-11-06)
+- [x] Phase 2 applied per section (commits per section); response table in paper/reviews/response_v0.md.
+  Content ends on p.9; references + GenAI disclosure follow. Optional sign-flip figure skipped (p.9 slack
+  ~0.19pp < 0.2pp threshold).
+
 ## BLOCKING
 - [ ] **BLOCKING:** swap in an anonymous.4open.science link before submission (Appendix D, Reproduction).
   Appendix A (verbatim prompt excerpts + arm summary) now lives ONLY in the artifact
