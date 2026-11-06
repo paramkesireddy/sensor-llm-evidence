@@ -164,30 +164,49 @@ a protocol effect can be assumed from one model. For practitioners, this means v
 held-out subjects with format controls before trusting a score; for reviewers, it means
 asking for channel-level evidence of the kind our checklist lists.
 
-\section{Background and Related Work}
+\section{Related Work}\label{sec:related}
 
-\textbf{LLMs on sensor data.} Penetrative AI~\cite{xu2024penetrative} showed that LLMs can
-be prompted to reason over physical-world signals, HarGPT~\cite{ji2024hargpt} evaluated
-zero-shot human activity recognition from IMU data, and IoT-LLM~\cite{an2026iotllm}
-combines preprocessed sensor data, retrieved domain knowledge and demonstrations in a
-single framework. Representation choices matter. Numeric serialisation and tokenisation
-change what a model can compute from a time
-series~\cite{gruver2023zeroshot,spathis2024first,singh2024tokenization}, and
-chain-of-thought scaffolds~\cite{wei2022cot} are standard in these prompts.
+\textbf{LLM reasoning over sensor and time-series data.} Penetrative
+AI~\cite{xu2024penetrative} prompted LLMs with physical-world signals,
+HARGPT~\cite{ji2024hargpt} evaluated zero-shot activity recognition from IMU data, and
+Liu et al.~\cite{liu2023fewshot} and Health-LLM~\cite{kim2024healthllm} predict health outcomes
+from wearable data with few-shot prompting or fine-tuning. SensorLLM~\cite{li2025sensorllm}
+aligns an LLM with motion sensors, and IoT-LLM~\cite{an2026iotllm} combines preprocessed sensor
+data, retrieved domain knowledge and demonstrations. For general time series, LLMs are
+reprogrammed for forecasting~\cite{jin2024timellm} or fed serialised
+numbers~\cite{gruver2023zeroshot}, and serialisation and tokenisation determine what a model
+can compute~\cite{spathis2024first,singh2024tokenization}. Critical studies find that removing
+the LLM from forecasting pipelines often costs little~\cite{tan2024language}, that LLMs
+struggle to reason about time series zero-shot~\cite{merrill2024language}, and that scale does
+not guarantee reliability~\cite{zhou2024larger}. \emph{Differentiator:} these works report
+task accuracy; we ask which prompt channel an existing protocol's accuracy depends on.
 
-\textbf{Mechanics of in-context learning.} Min et al.~\cite{min2022rethinking} found that
-replacing demonstration labels with random ones often costs little, which suggests that
-demonstrations act through format and label space rather than input--label binding.
-Multiple-choice studies document option-order and option-ID
-sensitivity~\cite{zheng2024mcq,pezeshkpour2024order}. Scaling does not guarantee
-reliability~\cite{zhou2024larger}.
+\textbf{Evaluation auditing, leakage and reproducibility.} Algorithmic audits assess AI
+systems against their stated purpose~\cite{raji2020closing}, and publishing audit results
+prompts correction~\cite{raji2019actionable}. Model cards~\cite{mitchell2019modelcards} and
+reporting checklists~\cite{dodge2019show,pineau2021improving} make evaluation choices visible.
+Leakage, i.e.\ information about the test item available to the model, inflates reported
+performance across ML-based science~\cite{kapoor2023leakage}, and benchmark design itself can
+license invalid conclusions~\cite{bowman2021fix}. Evaluation harnesses standardise prompts and
+answer extraction~\cite{liang2023holistic,gao2023evalharness,biderman2024lessons}, and
+pre-registration separates confirmatory from exploratory results in
+NLP~\cite{vanmiltenburg2021preregistering}. \emph{Differentiator:} we audit an LLM--sensor
+evaluation protocol at code level, pin each finding to a commit, and pre-register the
+interventions that measure its consequences.
 
-\textbf{Shortcut learning.} Models can solve benchmarks through cues that do not transfer
-to deployment~\cite{geirhos2020shortcut}. Our contribution is \emph{evaluation
-methodology}. We do not propose a competing sensor system; we measure which channels an
-existing protocol's accuracy actually depends on.
+\textbf{Shortcut learning and prompt sensitivity.} Shortcut
+learning~\cite{geirhos2020shortcut}, i.e.\ succeeding through cues that do not transfer,
+appears in NLP as annotation artifacts~\cite{gururangan2018annotation} and syntactic
+heuristics~\cite{mccoy2019right}, and behavioural tests expose it~\cite{ribeiro2020beyond}. In
+in-context learning, demonstrations act largely through format and label space rather than
+input--label binding~\cite{min2022rethinking}; example order~\cite{lu2022fantastically} and
+label bias~\cite{zhao2021calibrate} change few-shot accuracy; and multiple-choice answers are
+sensitive to option order and option IDs~\cite{zheng2024mcq,pezeshkpour2024order}.
+Chain-of-thought scaffolds~\cite{wei2022cot} are standard in sensor prompts.
+\emph{Differentiator:} we measure these mechanisms in sensor prompts, where they compete with
+precomputed statistics and same-subject demonstrations, on paired items so that each
+channel's effect is estimated on the same test set.
 
-% =====================================================================================
 \section{Audit of the Baseline Protocol}\label{sec:audit}
 
 We audited the baseline framework~\cite{an2026iotllm} at its public commit
