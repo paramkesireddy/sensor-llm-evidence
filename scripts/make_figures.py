@@ -227,6 +227,30 @@ def f0(out: Path):
     plt.rcParams["font.family"] = "serif"
 
 
+def f4(N: Numbers, out: Path):
+    """Cross-family sign flip: randorder_full - gtfirst_full raw-accuracy delta (pts, 95% paired
+    bootstrap CI) per model, HAR-2cls."""
+    models = [("mistral7b", "Mistral-7B"), ("qwen7b", "Qwen2.5-7B"), ("llama8b", "Llama-3.1-8B"),
+              ("qwen14b", "Qwen2.5-14B")]
+    key = "har2.{m}.diagnostics.mcnemar_gtfirst_vs_randorder.delta_raw_b_minus_a.{x}"
+    fig, ax = plt.subplots(figsize=(3.35, 1.25))
+    for y, (m, name) in enumerate(reversed(models)):
+        est, lo, hi = (100 * N(key.format(m=m, x=x)) for x in ("est", "lo", "hi"))
+        ax.plot([lo, hi], [y, y], color=BLUE, lw=1.6, solid_capstyle="round", zorder=2)
+        ax.scatter([est], [y], color=BLUE, s=22, edgecolor="white", linewidth=0.8, zorder=3)
+        ax.annotate(f"{est:+.1f}".replace("-", "\u2212"), (hi, y), xytext=(4, 0), textcoords="offset points", va="center",
+                    fontsize=6.5, color=INK)
+    ax.axvline(0, color=MUTED, lw=0.8, zorder=1)
+    ax.set_yticks(range(len(models)), [n for _, n in reversed(models)])
+    ax.set_xlabel("randomised \u2212 GT-first raw accuracy, pts (95% CI)")
+    ax.set_ylim(-0.6, len(models) - 0.4)
+    _style(ax)
+    fig.tight_layout(pad=0.3)
+    fig.savefig(out / "f4_signflip.pdf", metadata={"CreationDate": None, "Subject": N.subject(),
+                                                    "Title": "F4 cross-family sign flip"})
+    plt.close(fig)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--numbers", type=Path, default=Path("paper/numbers.json"))
@@ -235,7 +259,7 @@ def main() -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     f0(a.out)
     print("f0: framework diagram (no numbers)")
-    for fn in (f1, f2, f3):
+    for fn in (f1, f2, f3, f4):
         N = Numbers(a.numbers)
         fn(N, a.out)
         print(f"{fn.__name__}: {len(N.used)} numbers from "
