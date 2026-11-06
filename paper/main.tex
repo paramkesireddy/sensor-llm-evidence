@@ -82,56 +82,88 @@ reproducible protocol for auditing LLM-based sensor reasoning.
 % =====================================================================================
 \section{Introduction}
 
-Large language models are increasingly proposed as general-purpose reasoners over raw
-IoT sensor streams: prompted with accelerometer traces, ECG windows or machine telemetry,
-they are reported to recognise activities, flag arrhythmias and diagnose faults without
-task-specific training~\cite{xu2024penetrative,ji2024hargpt,an2026iotllm}. The deployment
-stakes are concrete. Health and industrial monitoring operate on \emph{unseen subjects}
-and unseen machines, so an accuracy figure is only useful if it measures what the model
-does with the signal in front of it.
+Large language models (LLMs) are increasingly used as general-purpose reasoners over IoT
+sensor data, promising one prompted system in place of many task-specific models. Recent
+work prompts them with accelerometer windows to recognise human activities, with wearable
+signals to predict health outcomes, and with ECG windows to flag
+arrhythmias~\cite{xu2024penetrative,ji2024hargpt,liu2023fewshot,kim2024healthllm,an2026iotllm}.
 
-A single accuracy number, however, aggregates at least four evidence channels that a
-sensor prompt makes available: the \emph{signal} itself (raw sequences), \emph{external
-statistics} computed by the prompt builder (per-axis means and variances),
-\emph{demonstrations} (labelled examples, possibly from the same subject), and
-\emph{format} (role text, option lists and their order, answer scaffolds). These channels
-are confounded by construction: a model can score well by reading the signal, by
-pattern-matching precomputed statistics against a near-duplicate demonstration, or by
-exploiting regularities in option order. The literature on in-context
-learning~\cite{min2022rethinking} and multiple-choice
-sensitivity~\cite{zheng2024mcq,pezeshkpour2024order} suggests that each of these can
-move accuracy on its own, and shortcut learning~\cite{geirhos2020shortcut} is the generic
-name for the failure mode.
+These applications are high-stakes. A fall detector or an arrhythmia monitor is deployed on
+people it has never seen, and an industrial monitor on machines outside its development set;
+labelled data from the deployment subject are scarce, and errors carry clinical or safety
+costs. A benchmark accuracy is therefore useful to a deployer only if it measures what the
+model does with the new subject's signal, rather than with information the benchmark happens
+to supply.
 
-We separate the channels with an audit-then-intervene design. We first audit the released
-code of a recent LLM--sensor framework at a pinned commit and turn each unintended protocol
-property into a candidate validity threat. We then pre-register a set of single-edit
-prompt interventions, each of which removes, replaces or permutes exactly one channel on
-identical test items, together with predictions, decision rules and a statistical plan.
-The grid covers five open-weight models on two axes (family at 7--8B; scale from 7B to
-32B), and the analysis uses paired estimators on matched items.
+Published LLM--sensor systems share a common pipeline (Figure~\ref{fig:framework}a). A
+sensor window is serialised as text, often after a preprocessing tool has computed summary
+statistics~\cite{xu2024penetrative,an2026iotllm}. Labelled demonstrations, sometimes
+retrieved by similarity, are added for in-context
+learning~\cite{liu2023fewshot,an2026iotllm}, and domain knowledge may be retrieved as well.
+A template wraps everything with a role description, the candidate labels and an answer
+scaffold, and a parser maps the free-text reply to a label. The pipeline thus places four
+evidence channels in the prompt: (1)~the \emph{signal}, i.e.\ the raw sensor sequences;
+(2)~\emph{external statistics}, per-axis features computed by the preprocessing tool rather
+than by the model; (3)~\emph{demonstrations}, labelled example windows that may come from the
+same subject as the test window; and (4)~\emph{format}, the role text, the list of candidate
+answers and its order, and the answer scaffold.
+
+A single accuracy aggregates all four, and each can move LLM accuracy on its own. Models
+follow the format of demonstrations even when their labels are wrong~\cite{min2022rethinking};
+the order of examples or answer options alone shifts
+accuracy~\cite{lu2022fantastically,zhao2021calibrate,zheng2024mcq,pezeshkpour2024order};
+and LLMs struggle to reason about raw time series~\cite{merrill2024language,tan2024language}.
+When the evaluation pool supplies a near-duplicate of the test item, high accuracy may reflect
+leakage rather than skill~\cite{kapoor2023leakage}. These are instances of \emph{shortcut
+learning}: solving a benchmark through cues that predict the label in the benchmark but not
+in deployment~\cite{geirhos2020shortcut,gururangan2018annotation,mccoy2019right}. If an
+LLM--sensor accuracy rests on such a cue, it will not transfer to unseen subjects, and the
+headline number does not reveal it.
+
+Our objective is to determine which channels a reported LLM--sensor accuracy actually
+depends on. We propose an \emph{audit-then-intervene} evaluation (\S\ref{sec:framework}): a
+code-level audit identifies properties of a released protocol that could supply a shortcut,
+and single-channel prompt interventions measure what each contributes. Behavioural testing
+varies inputs to probe capabilities~\cite{ribeiro2020beyond}, and algorithmic audits assess
+systems against their stated purpose~\cite{raji2020closing}; we combine the two at the level
+of an evaluation protocol for sensor reasoning. This line of work also lacks a matched-access
+reference point: the framework we audit compares only against another LLM prompting
+method~\cite{an2026iotllm,xu2024penetrative} and reports no classical model given the same
+labelled data, which we add.
+
+Our approach has five steps, each with a distinct purpose. \emph{To locate unintended
+shortcuts}, we audit the released code of a recent framework at a pinned commit and reproduce
+each property with an executable test. \emph{To isolate each channel}, we construct prompt
+interventions that remove, replace or permute exactly one channel on identical test items.
+\emph{To prevent post-hoc reinterpretation}, we pre-register predictions, decision rules and
+the statistical plan before any confirmatory run~\cite{vanmiltenburg2021preregistering}, and
+disclose every later amendment. \emph{To separate model behaviour from scoring artefacts}, we
+calibrate the answer parser against two blind human labelers. \emph{To test whether the
+answers generalise}, we run the same grid on open-weight LLMs from two families at matched
+size and at two sizes within one family.
 
 \textbf{Contributions.}
 \begin{itemize}
-  \item A quantified audit of a public LLM--sensor evaluation protocol, with every
-  finding tied to a file and line at a pinned upstream commit (\S\ref{sec:audit}).
-  \item An intervention protocol that turns enumerated validity threats into measured,
-  paired deltas with pre-registered decision rules (\S\ref{sec:method}).
-  \item A bounded account of evidence use across model family and scale: which channels
-  move accuracy, which do not, and which pre-registered claims had to be withdrawn
-  (\S\ref{sec:results}; family/scale grid partly pending).
-  \item A released harness (anonymised for review) and a reviewer checklist distilled
-  from the audit and protocol (\S\ref{sec:discussion}).
+  \item To make protocol properties checkable, we contribute a code-anchored audit of a
+  public LLM--sensor evaluation protocol, in which every finding is tied to a file and line
+  at a pinned commit and reproduced by a test (\S\ref{sec:audit}).
+  \item To turn validity threats into measurements, we contribute a single-channel
+  intervention protocol with paired estimators and pre-registered decision rules
+  (\S\ref{sec:method}).
+  \item To show what a headline accuracy hides, we report which channels move each model's
+  predictions, a matched-access classical floor, which pre-registered claims had to be
+  withdrawn, and which verdicts depend on how replies are scored (\S\ref{sec:results}).
+  \item To support reuse, we release the harness and distil a reviewer checklist
+  (\S\ref{sec:discussion}).
 \end{itemize}
 
-We write in two registers. Properties of the baseline protocol that we believe were
-unintended are reported in an \emph{audit} register: factual, with code locations, and
-without inference about intent. What models do under our interventions is reported in a
-neutral \emph{mechanism} register. This is not a takedown. The baseline's open code release
-is what made the audit possible, and several of our findings run \emph{against} the threat
-we expected (\S\ref{sec:discussion}).
+These results matter beyond the audited framework. They show that an LLM--sensor accuracy
+can be carried by the benchmark's own structure, and that the same protocol property can
+move different models' accuracy in opposite directions, so neither the size nor the sign of
+a protocol effect can be assumed from one model. For practitioners, this means validating on
+held-out subjects with format controls before trusting a score; for reviewers, it means
+asking for channel-level evidence of the kind our checklist lists.
 
-% =====================================================================================
 \section{Background and Related Work}
 
 \textbf{LLMs on sensor data.} Penetrative AI~\cite{xu2024penetrative} showed that LLMs can
