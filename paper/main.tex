@@ -1464,19 +1464,24 @@ model family before confirmatory runs.
 % =====================================================================================
 \section{Conclusion}
 
-On the audited protocol, three 7--8B models given identical prompts use evidence differently.
-Mistral-7B is driven by format position and demonstration templating. Qwen2.5-7B reads the
-raw sequence but cannot deploy the transition label. Llama-3.1-8B exploits answer format
-and partly follows demonstration labels. Their headline scores hide this, and the same
-GT-first regularity moves their accuracy in opposite directions.
-A nearest-exemplar rule on the prompt's own statistics reaches
+We set out to determine which evidence channels an LLM--sensor accuracy depends on. On an
+audited public protocol, the answer differs by model. Mistral-7B follows the prompt's format,
+Qwen2.5-7B reads the raw sequence but avoids the transition label, and Llama-3.1-8B exploits
+answer order and partly follows demonstration labels, yet their verdicts on the registered
+hypotheses are largely the same; Qwen2.5-14B weakens the 7B sequence dominance, though its
+scoring is the least certain. A nearest-exemplar rule on the statistics the prompt already prints
 % num: har3.classical.matched/nearest_exemplar.accuracy | runs/20261103_211100_classical_har3 | pct0
 % num: har3.mistral7b.P4.best_llm_raw_acc | runs/20261103_211129_mistral7b_har3_confirmatory | pct0
-% num: har3.qwen7b.P4.best_llm_raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct0
-% num: har3.llama8b.P4.best_llm_raw_acc | runs/20261104_021841_llama8b_har3_confirmatory | pct0
-92\%, against 48\%, 62\% and 59\% for the three models' best arms.
-Paired, pre-registered interventions turn validity threats into per-model measurements.
-The remaining family and scale results will test how far each account generalises.
+% num: har3.qwen14b.P4.best_llm_raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct0
+reaches 92\%, against 48--72\% for the models' best prompts, and one protocol regularity moves
+accuracy in opposite directions for different models.
+
+The significance is methodological. A headline accuracy on such a benchmark is not evidence of
+sensor reasoning, and a protocol threat must be measured per model rather than assumed. Our
+audit-then-intervene protocol, pre-registered and paired, with a human-calibrated scorer and a
+disclosed scoring bracket, turns that requirement into a procedure others can run. The released
+harness and checklist make it reusable, so that LLM sensor reasoning can be checked before it is
+trusted in high-stakes monitoring.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
