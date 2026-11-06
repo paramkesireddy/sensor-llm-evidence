@@ -16,6 +16,13 @@ first part of a window (22:00-04:00 ET) so it can finish inside it; a run alread
 07:00 ET is not killed. Queue: qwen32b har3, then qwen32b har2 (same arms/items as every
 other model's runs).
 
+Worktree mode (2026-11-06; audit/DEVIATIONS.md): the launcher runs from a dedicated git worktree
+(../sle-launcher-wt, detached at a fixed commit) so paper edits in the main checkout can never dirty
+its tree; runs record that worktree's HEAD SHA. Environment: SENSORLLM_DATA must point at the main
+checkout's data/ (data is untracked; no symlink, which would dirty the tree), HF_HOME at the project
+cache. If LAUNCHER_MIRROR_RUNS is set, every new run directory is copied (never overwritten) into that
+directory, i.e. the main checkout's append-only runs/, where it is committed.
+
 Failure: any non-zero exit, any run that ends without status "complete", or any CUDA / vLLM
 out-of-memory text in the run log stops the launcher immediately (no retry on that or any
 other card) and logs ABORT, for the PI to reassess. The launcher waits while the tree is
@@ -26,6 +33,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -85,10 +93,28 @@ def window(now: datetime) -> tuple[datetime, datetime, datetime] | None:
     return next((w for w in WINDOWS if w[0] <= now < w[2]), None)
 
 
+MIRROR = os.environ.get("LAUNCHER_MIRROR_RUNS")
+
+
+def mirror(run_dir: Path) -> None:
+    if not MIRROR:
+        return
+    dst = Path(MIRROR) / run_dir.name
+    if dst.exists():
+        log(f"MIRROR refused: {dst} exists (runs/ is append-only)")
+        return
+    shutil.copytree(run_dir, dst)
+    log(f"MIRROR {run_dir.name} -> {dst}")
+
+
 def main() -> int:
     LOGDIR.mkdir(exist_ok=True)
+    data = os.environ.get("SENSORLLM_DATA")
+    if not data or not (Path(data) / "hapt").exists():
+        log(f"ABORT SENSORLLM_DATA unset or has no hapt/ ({data!r})")
+        return 5
     (LOGDIR / "idle_launcher.pid").write_text(str(os.getpid()))
-    log(f"START pid={os.getpid()} queue={QUEUE} windows(UTC)="
+    log(f"START pid={os.getpid()} repo={REPO} head={subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=REPO, capture_output=True, text=True, check=True).stdout.strip()[:12]} mirror={MIRROR} queue={QUEUE} windows(UTC)="
         + ", ".join(f"{a:%m-%d %H:%M}-{c:%H:%M} (launch<{b:%H:%M})" for a, b, c in WINDOWS))
     for model, task in QUEUE:
         while True:
@@ -127,6 +153,7 @@ def main() -> int:
             status = None
             if new:
                 status = json.loads((new[-1] / "MANIFEST.json").read_text()).get("status")
+                mirror(new[-1])
             if any(s in text for s in OOM):
                 log(f"ABORT OOM {model}/{task} on GPU {g} rc={rc} dir={new[-1].name if new else None}"
                     "; launcher stopped (no retry) — PI to reassess")
