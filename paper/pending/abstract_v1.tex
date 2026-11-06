@@ -4,6 +4,7 @@
 % this file, and replace the registered abstract in main.tex + CMT #451 together.
 % Numbers here are as of the four-model grid; if 32B lands, the floor/best-arm range and
 % the scorer-sensitive count must be regenerated before use.
+% CMT field: registered abstract = 1792 plain-text chars with 206 free -> limit ~1998 chars.
 % \NModels is set at the Nov 9 cutoff: four (no 32B) or five.
 \providecommand{\NModels}{\textbf{[N]}}
 \begin{abstract}
@@ -18,8 +19,9 @@ in the answer format; knowing which one carries the score tells deployers whethe
 transfer and tells reviewers what to check. We audit a prominent framework's released code
 at a pinned commit. The demonstration for the true class is the test window's neighbouring
 % src: tests/test_protocol.py SAME_USER_ADJACENCY_BASIC = (0.75, 0.84) (loader oracle; Table 1 row [d])
-segment, from the same subject in 75--84\% of basic-class items, and the binary task lists
-the correct answer first. We then pre-register predictions, decision rules and an analysis
+segment, from the same subject in 75--84\% of basic-class items: a near-duplicate of the
+test item, so accuracy may reflect matching rather than reasoning, which a held-out
+demonstration arm measures. The binary task also lists the correct answer first. We then pre-register predictions, decision rules and an analysis
 plan, and run single-edit prompt interventions (held-out and label-shuffled demonstrations,
 channel-conflict and consistent-swap prompts, answer-order permutations) on identical items
 across \NModels{} open-weight LLMs, with a two-labeler calibration of the answer parser.
