@@ -53,6 +53,10 @@ def analyse_har3(run: T.Run, classical: T.Run | None) -> dict[str, Any]:
     if classical is not None:
         res["P4"] = T.p4(p, arms, classical)
     res["parser_diagnostic"] = T.parser_diagnostic(p)
+    res["P6_metric"] = T.p6_metric(p)  # P6 [op] (paper/OPERATIONALIZATION.md); descriptive below 32B
+    if run.manifest["model"] == "qwen32b":  # the frozen P6 thresholds apply to the 32B point only
+        res["P6"] = {"rate": res["P6_metric"]["rate"]["est"],
+                     "verdict": T.p6_verdict(res["P6_metric"]["rate"]["est"])}
     res["descriptive"] = {  # NOT pre-registered (sensorllm.analysis.diagnostics)
         "consistent_swap_by_donor": D.consistent_swap_by_donor(p),
         "donor_lengths": D.donor_lengths(p, _hapt(), _label2id()),

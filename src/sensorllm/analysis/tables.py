@@ -257,6 +257,50 @@ def _donor(p: Paired, arm: str) -> np.ndarray:
     return np.array([r["meta"][DONOR_ARMS[arm]] for r in p.recs(arm)], dtype=object)
 
 
+P6_LOW, P6_HIGH = 0.15, 0.30
+
+
+def p6_verdict(rate: float) -> str:
+    """Frozen P6 thresholds on the point estimate (paper/OPERATIONALIZATION.md, P6 [op])."""
+    if rate < P6_LOW:
+        return "pattern persists (LAYING < 15% of LAYING-side conflict items)"
+    if rate >= P6_HIGH:
+        return "falsified (LAYING >= 30% of LAYING-side conflict items)"
+    return "inconclusive (15% <= LAYING < 30% of LAYING-side conflict items)"
+
+
+def p6_metric(p: Paired) -> dict[str, Any]:
+    """P6 [op], fixed before any Qwen2.5-32B output: over conflict_stats + conflict_seq items whose
+    kept class (gt) or donor class is LAYING, rate = P(pred == LAYING) with abstention counted as not
+    LAYING; 95% item-bootstrap CI (items resampled jointly across the two arms). Also the answered-only
+    rate and, for the descriptive directional clause, P(pred == LAYING | their_full, gt = LIE_TO_SIT)."""
+    gt = p.gt()
+    masks, laying, answered = [], [], []
+    for arm in ("conflict_stats", "conflict_seq"):
+        side = (gt == "LAYING") | (_donor(p, arm) == "LAYING")
+        pred = p.pred(arm)
+        masks.append(side)
+        laying.append(np.array([x == "LAYING" for x in pred]))
+        answered.append(np.array([x is not None for x in pred]))
+    m = np.concatenate(masks)
+    lay = np.concatenate(laying)
+    ans = np.concatenate(answered)
+    n_items = len(gt)
+
+    def stat(idx: np.ndarray) -> float:
+        j = np.concatenate([idx, idx + n_items])
+        sel = m[j]
+        return float(lay[j][sel].mean()) if sel.any() else float("nan")
+
+    est = float(lay[m].mean())
+    lts = gt == "LIE_TO_SIT"
+    full = np.array([x == "LAYING" for x in p.pred("their_full")]) if "their_full" in p.arms else None
+    return {"n": int(m.sum()), "n_laying": int(lay[m].sum()),
+            "rate": _ci_dict(est, S.bootstrap(stat, n_items)),
+            "rate_answered": float(lay[m & ans].mean()) if (m & ans).any() else None,
+            "lts_as_laying_their_full": float(full[lts].mean()) if full is not None and lts.any() else None}
+
+
 def p2_and_conflict(p: Paired) -> dict[str, Any]:
     gt = p.gt()
     out: dict[str, Any] = {}

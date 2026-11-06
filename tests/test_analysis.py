@@ -111,3 +111,40 @@ def test_last_listed_uses_meta_order():
     assert T._order(r, p.cands) == ["STANDING", "WALKING"]
     r0 = {"gt": "STANDING", "meta": {}}
     assert T._order(r0, ["WALKING", "STANDING"]) == ["STANDING", "WALKING"]
+
+
+def test_p6_metric_items_rate_and_verdict():
+    """P6 [op] (paper/OPERATIONALIZATION.md, fixed before any 32B output): items of conflict_stats and
+    conflict_seq where gt or donor is LAYING; rate = P(pred == LAYING) over items (abstention = not
+    LAYING); verdict on the point estimate: <0.15 persists, >=0.30 falsified, else inconclusive."""
+    from types import SimpleNamespace
+
+    from sensorllm.analysis import tables as T
+
+    recs = []
+    donor = {"LAYING": "WALKING_UPSTAIRS", "WALKING_UPSTAIRS": "LIE_TO_SIT", "LIE_TO_SIT": "LAYING"}
+    for arm, key in (("conflict_stats", "stats_class"), ("conflict_seq", "seq_class")):
+        for gt in ("LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT"):
+            for i in range(1, 5):
+                pred = "LAYING" if (gt == "LIE_TO_SIT" and i == 1) else (None if i == 2 else gt)
+                recs.append({"arm": arm, "gt": gt, "i": i, "pred": pred, "correct": pred == gt,
+                             "meta": {key: donor[gt]}})
+    for gt in ("LAYING", "WALKING_UPSTAIRS", "LIE_TO_SIT"):
+        for i in range(1, 5):
+            pred = "LAYING" if (gt == "LIE_TO_SIT" and i in (1, 2)) else gt
+            recs.append({"arm": "their_full", "gt": gt, "i": i, "pred": pred, "correct": pred == gt,
+                         "meta": {}})
+    from pathlib import Path
+    cfg = Path("configs/tasks/har3.yaml")
+    run = SimpleNamespace(records=recs, name="fake", path=None,
+                          manifest={"task_cfg": str(cfg), "config_hashes": {"task_cfg": T._sha256(cfg)}})
+    v = T.p6_metric(T.Paired(run))
+    # LAYING-side items: gt LAYING (4/arm) + gt LIE_TO_SIT (donor LAYING, 4/arm) = 16
+    assert v["n"] == 16
+    # LAYING predicted: gt LAYING i=1,3,4 (i=2 abstains) x2 arms = 6; gt LTS i=1 x2 arms = 2 -> 8/16
+    assert abs(v["rate"]["est"] - 0.5) < 1e-12 and v["n_laying"] == 8
+    assert abs(v["rate_answered"] - 8 / 12) < 1e-12
+    assert abs(v["lts_as_laying_their_full"] - 0.5) < 1e-12
+    assert T.p6_verdict(0.149) == "pattern persists (LAYING < 15% of LAYING-side conflict items)"
+    assert T.p6_verdict(0.30) == "falsified (LAYING >= 30% of LAYING-side conflict items)"
+    assert T.p6_verdict(0.2).startswith("inconclusive")
