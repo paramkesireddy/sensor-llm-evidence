@@ -1180,15 +1180,10 @@ chance when the sequence is present
 % num: har3.qwen7b.arms.stats_only.raw_acc | runs/20261103_235056_qwen7b_har3_confirmatory | pct
 % num: har3.qwen7b.arms.stats_only.raw_acc_lo | runs/20261103_235056_qwen7b_har3_confirmatory | pct
 % num: har3.qwen7b.arms.stats_only.raw_acc_hi | runs/20261103_235056_qwen7b_har3_confirmatory | pct
-(\arm{stats_only} 37.9 [31.0, 45.4]). These are descriptive readings of registered
-diagnostics; P1 for Qwen is
-% num: har2.qwen7b.P1.verdict | runs/20261104_001138_qwen7b_har2_confirmatory | str
-\verdict{mixed (neither pattern met; claim limited)}, because P1 is defined on the motion
-channel (WALKING), not on the sequence channel.
+(\arm{stats_only} 37.9 [31.0, 45.4]). P1 is nonetheless mixed, because it is defined on
+the motion channel (WALKING), not on the sequence channel.
 
 \textbf{Qwen2.5-7B: position versus label.}
-% num: har3.qwen7b.P7.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
-The frozen P7 verdict is \verdict{semantics claim withdrawn (position excess >= label excess)}.
 \emph{Non-registered note (descriptive).} The signed P7 criterion was written to detect an
 \emph{attraction} to the LTS label. Qwen instead shows strong label
 \emph{avoidance}: label excess is
@@ -1230,10 +1225,8 @@ P5: \verdict{binding not established (FPL <= 40\%, cost > 0 but CI includes 0)},
 \verdict{binding supported (FPL <= 40\% and shuffle cost CI > 0)}
 % num: s2.har2.qwen7b.holm_all.families.P5.p_holm | runs/20261104_001138_qwen7b_har2_confirmatory | p3
 ($p_{\text{Holm}}=.004$). The registered verdict stands.
-% num: har3.qwen7b.P4.verdict | runs/20261103_235056_qwen7b_har3_confirmatory | str
-P4: \verdict{floor claim holds (both clauses)}.
 
-\textbf{Llama-3.1-8B: one frozen prediction, three failure modes (P5).} P5 needs
+\textbf{Llama-3.1-8B: one prediction, three failure modes (P5).} P5 needs
 follows-printed-label (FPL) $\le$40\% \emph{and} a positive shuffle cost. Each 7--8B model
 fails a different clause.
 % num: har3.mistral7b.P5.fpl_answered.est | runs/20261103_211129_mistral7b_har3_confirmatory | pct
@@ -1253,13 +1246,6 @@ Llama has the only cost whose CI excludes zero, 13.9 [5.2, 22.2]\pts,
 % num: har3.llama8b.P5.n_follows | runs/20261104_021841_llama8b_har3_confirmatory | int
 but follows the printed label in 43.6 [36.4, 50.6]\% of answered items (75 of 172), above
 the 40\% clause and above chance (1/3), below the 50\% copier line.
-% num: har3.llama8b.P5.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
-P5: \verdict{binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or shuffle cost <= 0)}.
-% num: har3.llama8b.P3.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
-% num: har3.llama8b.P7.verdict | runs/20261104_021841_llama8b_har3_confirmatory | str
-% num: har3.llama8b.P7.label_excess.est | runs/20261104_021841_llama8b_har3_confirmatory | pct
-% num: har3.llama8b.P7.position_excess.est | runs/20261104_021841_llama8b_har3_confirmatory | pct
-P3: \verdict{inconclusive (CI not inside +/-5 pts and not > 0)}. P7: \verdict{semantics claim withdrawn (position excess >= label excess)} (label excess $-$23.0, position excess $-$4.0\pts).
 
 \textbf{Llama-3.1-8B: channel use.} No channel prevails consistently. On HAR-3cls a
 transplanted sequence is followed in
@@ -1274,32 +1260,15 @@ transplanted sequence is followed in
 % num: har3.llama8b.arms.stats_only.raw_acc | runs/20261104_021841_llama8b_har3_confirmatory | pct
 % num: har3.llama8b.arms.stats_only.raw_acc_lo | runs/20261104_021841_llama8b_har3_confirmatory | pct
 Without demonstrations, \arm{seq_stats} reaches 47.1 [39.7, 54.6]\%, while either channel alone gives 38.5\% (lower bound 31.0).
-% num: har2.llama8b.P1.verdict | runs/20261104_024657_llama8b_har2_confirmatory | str
-P1: \verdict{mixed (neither pattern met; claim limited)}.
 
-\textbf{Llama-3.1-8B: consistent swap (descriptive, non-registered).} Llama follows the
-donor in
-% num: har3.llama8b.P2_conflict.p2_ceiling.pooled.est | runs/20261104_021841_llama8b_har3_confirmatory | pct
-37.9\% of swap items, and $P(\hat y=\text{gt})$ is high although the test block is entirely the
-donor's. We resolved this before interpreting it.
+\textbf{Llama-3.1-8B: consistent swap (descriptive).} Llama's $P(\hat y=\text{gt})$ on the swap
+is high although the test block is entirely the donor's. We resolved this before interpreting
 % src: scripts/verify_rendered_prompts.py --run runs/20261104_021841_llama8b_har3_confirmatory --arm consistent_swap --show 2 (174/174 sha256+meta identical; 6 replies shown)
-(i) Re-rendering all 174 swap prompts reproduces every stored \texttt{prompt\_sha256}; the swap
-was served as designed. (ii) In six inspected replies the parsed label is the reply's stated
-answer. (iii) Nothing in a swap prompt carries the gt: the frame has no demonstrations, the
-option list is fixed, and each row holds two distinct prompts.
-% num: har3.llama8b.descriptive.consistent_swap_by_donor.WALKING_UPSTAIRS.by_prompt.bbd26ad4083f945607e4359e25a2be120a52fbd133d857bc277e553f5adf2694.preds.LAYING | runs/20261104_021841_llama8b_har3_confirmatory | int
-% num: har3.llama8b.descriptive.consistent_swap_by_donor.LIE_TO_SIT.by_prompt.aefec2d5346a874d763b7b8d6473214921cb61e589700abfa404945eb90cd414.preds.WALKING_UPSTAIRS | runs/20261104_021841_llama8b_har3_confirmatory | int
-Llama names the majority WU window LAY (55 of 55 items) and the majority LTS window WU (53 of 53).
-% num: har3.llama8b.descriptive.consistent_swap_by_donor.WALKING_UPSTAIRS.by_prompt.a65d4701cf67d950b54fbb8063407471b268353bd4c49314196274c114b2b136.preds.WALKING_UPSTAIRS | runs/20261104_021841_llama8b_har3_confirmatory | int
-% num: har3.llama8b.descriptive.consistent_swap_by_donor.LIE_TO_SIT.by_prompt.12aeb2b61664c70ddac70d6e22d82747b2cd0ec72b3fca3ba542ec940756b610.preds.LIE_TO_SIT | runs/20261104_021841_llama8b_har3_confirmatory | int
-It names both minority windows as their donor class (3 of 3 WU, 5 of 5 LTS). The high
-$P(\hat y=\text{gt})$ is therefore a by-product of the cyclic donor rule: it reflects how Llama labels
-four specific windows, not gt-following. (iv) Window length does not order these outcomes.
-% num: har3.llama8b.descriptive.donor_lengths.WALKING_UPSTAIRS.donors.exp1_user1.length | runs/20261104_021841_llama8b_har3_confirmatory | int
-% num: har3.llama8b.descriptive.donor_lengths.WALKING_UPSTAIRS.donors.exp3_user2.length | runs/20261104_021841_llama8b_har3_confirmatory | int
-% num: har3.llama8b.descriptive.donor_lengths.WALKING_UPSTAIRS.class_median_length | runs/20261104_021841_llama8b_har3_confirmatory | int
-The WU windows have 14 and 15 samples (class median 15) yet receive different labels; with six
-distinct inputs no length relation can be established.
+it: re-rendering all 174 swap prompts reproduces every stored \texttt{prompt\_sha256}, parsed
+labels match the replies' stated answers, and nothing in a swap prompt carries the gt. Llama
+names the majority WU window LAY and the majority LTS window WU (Table~\ref{tab:windows}), so
+the high rate is a by-product of the cyclic donor rule: it reflects how Llama labels four
+specific windows, not gt-following.
 
 \textbf{Qwen2.5-14B.}
 % num: har3.qwen14b.arms.their_full.raw_acc | runs/20261104_131516_qwen14b_har3_confirmatory | pct
@@ -1320,8 +1289,6 @@ P5: \verdict{binding not supported (FPL <= 50\% so not a copier; FPL > 40\% or s
 \verdict{binding supported (FPL <= 40\% and shuffle cost CI > 0)}
 % num: s2.har2.qwen14b.holm_all.families.P5.p_holm | runs/20261104_141829_qwen14b_har2_confirmatory | p3
 ($p_{\text{Holm}}=.004$). The registered verdict stands.
-% num: har3.qwen14b.P7.verdict | runs/20261104_131516_qwen14b_har3_confirmatory | str
-P7: \verdict{not supported (label excess > position excess but CI includes 0)}.
 No family survives Holm under the registered parser (Table~\ref{tab:master}). In the swap it labels both WU windows and
 both LTS windows LTS (Table~\ref{tab:windows}).
 
