@@ -394,28 +394,41 @@ Arm & Operator (channel) & Used for \\
 % =====================================================================================
 \section{Experimental Setup}\label{sec:setup}
 
-\textbf{Models.} The \emph{family axis} uses
-Mistral-7B-Instruct-v0.3~\cite{jiang2023mistral}, Llama-3.1-8B-Instruct~\cite{llama3herd}
-and Qwen2.5-7B-Instruct~\cite{qwen2025qwen25}. The \emph{scale axis} uses
-Qwen2.5-7B/14B/32B-Instruct. Weights are pinned to Hugging Face revisions
-(Table~\ref{tab:models}).
+Table~\ref{tab:overview} maps each registered hypothesis to its purpose, the contrast that
+tests it, and the Results subsection that reports it.
 
 \begin{table}[t]
-\caption{Models and pinned revisions (first 12 hex digits).}\label{tab:models}
-\small
-% src: configs/models/{mistral7b,llama8b,qwen7b,qwen14b,qwen32b}.yaml (revision field)
-\begin{tabular}{@{}lll@{}}
+\caption{Experiment overview: registered hypotheses (P1--P7; frozen wording in
+\texttt{prereg/PREREG.md}), the question each answers, the contrast, and where it is reported.
+All contrasts are paired on identical items.}\label{tab:overview}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.6cm}l@{}}
 \toprule
-Model & Axis & Revision \\
+& Question (purpose) & Contrast (task) & Results \\
 \midrule
-Mistral-7B-Instruct-v0.3 & family & \texttt{c170c708c41d} \\
-Llama-3.1-8B-Instruct & family & \texttt{0e9e39f249a1} \\
-Qwen2.5-7B-Instruct & family, scale & \texttt{a09a35458c70} \\
-Qwen2.5-14B-Instruct & scale & \texttt{cf98f3b3bbb4} \\
-Qwen2.5-32B-Instruct & scale & \texttt{5ede1c97bbab} \\
+P1 & When channels conflict, does the motion channel win, or does the model abstain? & conflict\_*\_rand vs.\ seq\_stats\_rand (2-cls) & \S\ref{sec:format}, \S\ref{sec:p6} \\
+P2 & How does each model label a transplanted window? (interpretive; A3) & consistent\_swap (3-cls) & \S\ref{sec:mistral}, \S\ref{sec:p6} \\
+P3 & Do same-subject demonstrations leak? & demos\_only vs.\ \ldots\_heldout (3-cls) & \S\ref{sec:mistral}, \S\ref{sec:p6} \\
+P4 & Is the task solvable from the prompt alone? & nearest exemplar vs.\ best LLM arm (3-cls) & \S\ref{sec:p4} \\
+P5 & Do demonstrations bind labels to data, or are labels copied? & demos\_only\_shuffled vs.\ demos\_only (3-cls) & \S\ref{sec:mistral}, \S\ref{sec:p6} \\
+P6 & Do conflict readings change with scale? & Qwen 7B/14B/32B (3-cls) & \S\ref{sec:p6} \\
+P7 & Is a label chosen for its meaning or its position? & their\_full\_perm (3-cls) & \S\ref{sec:mistral}, \S\ref{sec:p6} \\
+--- & How much does the GT-first format move accuracy? (descriptive) & gtfirst\_full vs.\ randorder\_full (2-cls) & \S\ref{sec:format} \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
+
+\textbf{Models.} We select models by four criteria. \emph{Family axis}: three
+instruction-tuned families at matched size, Mistral-7B-Instruct-v0.3~\cite{jiang2023mistral},
+Llama-3.1-8B-Instruct~\cite{llama3herd} and Qwen2.5-7B-Instruct~\cite{qwen2025qwen25}, so that
+differences in evidence use are not confounded with scale. \emph{Scale axis}: Qwen2.5 at 7B,
+14B and 32B, so that scale varies within one family and training recipe. \emph{Open weights}:
+every model is pinned to a Hugging Face revision, so the exact weights can be re-run.
+\emph{Feasibility}: each model fits on a single GPU of our shared cluster; the 32B point
+additionally requires a fully idle card (\S\ref{sec:p6}). Revisions (first 12 hex digits):
+% src: configs/models/{mistral7b,llama8b,qwen7b,qwen14b,qwen32b}.yaml (revision field)
+Mistral \texttt{c170c708c41d}, Llama \texttt{0e9e39f249a1}, Qwen-7B \texttt{a09a35458c70},
+Qwen-14B \texttt{cf98f3b3bbb4}, Qwen-32B \texttt{5ede1c97bbab}.
 
 \textbf{Tasks and items.} HAR-3cls (LAYING, WALKING\_\allowbreak UPSTAIRS, LIE\_\allowbreak TO\_\allowbreak SIT;
 hereafter LAY, WU, LTS) uses 58 items
@@ -431,10 +444,11 @@ Llama-3.1-8B's engine context is capped at 8{,}192 tokens so it fits a shared-GP
 prompt of a run requires the longest prompt plus the generation budget to fit below the cap,
 and records the result in the manifest.
 
-\textbf{Parser.} The scorer is deterministic and frozen before confirmatory runs. It
-matches candidate labels at word boundaries and takes the \emph{last} mentioned candidate.
-A reply with no candidate mention is an abstention. This replaces the baseline's LLM
-judge (a logged deviation). \emph{Calibration}: a fixed-seed sample of 60 replies,
+\textbf{Parser.} Rule-based answer extraction is standard practice in LLM evaluation
+harnesses~\cite{gao2023evalharness,biderman2024lessons,liang2023holistic}. Our scorer is
+deterministic and frozen before confirmatory runs. It matches candidate labels at word
+boundaries and takes the \emph{last} mentioned candidate; a reply with no candidate mention is
+an abstention. This replaces the baseline's LLM judge (a logged deviation). \emph{Calibration}: a fixed-seed sample of 60 replies,
 stratified by run, arm and outcome across both Mistral-7B runs, plus a census of all
 % num: calibration.census.n | calibration | int
 15 parser abstentions in those runs, was labelled by two independent human labelers. They
@@ -501,21 +515,23 @@ changes under S2 is flagged (``scorer-sensitive''), and the first-mention diverg
 tabulated per arm as its scoring ambiguity (released diagnostics). Two replies defeat both
 scorers: the committed answer sits between an option discussed first and the same option
 rejected last. The bracket is therefore not exhaustive.
-As a descriptive instrument check, we also report per arm the share of answered replies
-whose \emph{first} mentioned candidate differs from the parsed (last-mentioned) one
-(per-run RESULTS.md in the repository). This is not an error rate.
 
-\textbf{Provenance.} Every run writes a manifest before the engine loads: git SHA,
+\textbf{Provenance.} Following reproducibility and reporting
+practice~\cite{pineau2021improving,dodge2019show}, every run writes a manifest before the engine loads: git SHA,
 config hashes, pinned model revision, run type, GPU and memory share. Status moves from
 loading to running to complete, partial or aborted, and the results file's sha256 is
 recorded at the end. Runs are append-only and superseded, never rewritten. Analysis
 refuses incomplete, dirty-tree or hash-mismatched runs. Every number in this paper is
 keyed in a generated \texttt{numbers.json} to its run directory and commit.
+\textbf{Artifact.} \todo{swap in an anonymous.4open.science link before submission} The
+anonymised repository holds the harness, run records, pre-registration and amendments,
+generated numbers and diagnostics, the prompt excerpts and the [op] notes; it re-runs the
+oracle tests (\texttt{make test}) and re-verifies every traced number (\texttt{make paper}).
 
 % =====================================================================================
 \section{Results}\label{sec:results}
 
-\subsection{P4: the matched-access floor}
+\subsection{P4: the matched-access floor}\label{sec:p4}
 
 \textit{Prediction (frozen):} ``the nearest-exemplar classifier (= 1-NN = nearest-centroid
 with one demo per class) on the 12 prompt-visible statistics must reach >=85\% on
