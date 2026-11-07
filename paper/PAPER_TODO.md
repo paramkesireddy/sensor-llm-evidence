@@ -1,10 +1,17 @@
 # PAPER_TODO — gaps between paper/main.tex and a submittable draft
 
 ## PENDING BLOCKS (paper/pending/; not in main.tex)
-- [ ] Revised abstract (advisor A1–A11): `paper/pending/abstract_v1.tex`, numbers traced (checker passes on the
+- [x] (2026-11-07, PI ruling: four-model paper) Revised abstract SWAPPED into main.tex with \NModels = four.
+  **CMT #451 must be updated with the same text** (1947 plain-text chars). Was: Revised abstract (advisor A1–A11): `paper/pending/abstract_v1.tex`, numbers traced (checker passes on the
   file). Swap into main.tex AND update CMT #451 only after the Nov 9 32B cutoff fixes \NModels; regenerate the
   floor/best-arm range and scorer-sensitive count first if 32B lands.
 - [ ] GenAI disclosure: `paper/pending/genai_disclosure.tex` — AUTHOR-EDIT-REQUIRED; place after References.
+
+## Qwen2.5-32B (2026-11-07)
+- Idle-only launcher retired 2026-11-06; TP launcher (scripts/tp_launcher.py, worktree) polling with the 10 GiB
+  headroom rule unchanged until Nov 9 23:59 ET (stopper armed). If a 32B run completes: make_results (parser +
+  S2), P6 verdict per paper/OPERATIONALIZATION.md, replace the P6 block, set \NModels = five, regenerate the
+  abstract's ranges, update CMT.
 
 ## Advisor v0 revision (2026-11-06)
 - [x] Phase 2 applied per section (commits per section); response table in paper/reviews/response_v0.md.
@@ -40,9 +47,9 @@ and are re-verified by `make paper` (`scripts/check_paper_numbers.py`).
   descriptive readout, F3 from the two available points (marked "32B: not run"; descriptive quantities, not the
   P6 metric), §8 scale limitation. All inside one swappable `BEGIN/END P6 BLOCK` in main.tex (defines
   \PsixMaxScale and \PsixLimitation for §8). If 32B lands: replace that block only.
-- [ ] Abstract says five models — reconcile to four in paper AND CMT if 32B unrun by Nov 9 (main.tex abstract
+- [x] Paper reconciled to four models (2026-11-07). [ ] CMT abstract still to update (PI). Was: Abstract says five models — reconcile to four in paper AND CMT if 32B unrun by Nov 9 (main.tex abstract
   "covers five open-weight LLMs" and §1 "The grid covers five open-weight models"; abstract is CMT-registered text).
-- [ ] Master-table 32B column: change 'awaits 32B' to 'not scheduled' at Nov 9 cutoff.
+- [x] Master-table 32B column: 'not run (cluster capacity)'; Qwen P6 cells 'not evaluable (no 32B point)' (2026-11-07).
 - [x] Holm table per model (Table 6: raw p / p_Holm for all four models; 32B pending).
 
 ## Instrument
