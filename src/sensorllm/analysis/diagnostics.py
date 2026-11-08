@@ -19,6 +19,8 @@ They exist to characterise the instrument and are reported as descriptive only.
   P(pred == last-listed option), over all items and over answered items, with CIs.
 - ``swap_windows`` (AMENDMENTS A3): one entry per distinct consistent_swap donor window
   (donor class + exp/user): n items served it, modal parsed label, its count, all counts.
+- ``conflict_follow``: for HAR-3cls conflict_seq / conflict_stats, P(pred == donor class) over all
+  items (abstention = not donor) with a 95% item-bootstrap CI; chance = 1/3 (abstract slot values).
 - ``reorder_conditional``: gtfirst_full vs randorder_full restricted to the items whose
   randomized order actually moved gt out of first place, raw-accuracy delta with a paired
   item-bootstrap CI, plus the size of the complementary gt-still-first subset, and the
@@ -192,3 +194,16 @@ def reorder_conditional(p: Paired, a: str = "gtfirst_full", b: str = "randorder_
                                             if same.any() else None),
             "delta_identical": float(cb[same].mean() - ca[same].mean()) if same.any() else None,
             "delta_all": float(cb.mean() - ca.mean())}
+
+
+def conflict_follow(p: Paired) -> dict[str, Any]:
+    """P(pred == donor class) over ALL items (abstention counts as not donor), item-bootstrap CI."""
+    out: dict[str, Any] = {}
+    for arm, key in (("conflict_seq", "seq_class"), ("conflict_stats", "stats_class")):
+        if arm not in p.arms:
+            continue
+        recs = p.recs(arm)
+        hit = np.array([r["pred"] is not None and r["pred"] == r["meta"][key] for r in recs], float)
+        out[arm] = {"n": len(recs), "n_donor": int(hit.sum()),
+                    "p_donor": _prop(hit)}
+    return out

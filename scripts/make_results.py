@@ -61,7 +61,8 @@ def analyse_har3(run: T.Run, classical: T.Run | None) -> dict[str, Any]:
         "consistent_swap_by_donor": D.consistent_swap_by_donor(p),
         "donor_lengths": D.donor_lengths(p, _hapt(), _label2id()),
         "identical_prompts": D.identical_prompt_disagreement(run.records),
-        "swap_windows": D.swap_windows(p)}
+        "swap_windows": D.swap_windows(p),
+        "conflict_follow": D.conflict_follow(p)}
     return res
 
 
@@ -708,7 +709,7 @@ def main(argv: list[str] | None = None) -> int:
             res = analyse_har3(r2, use_cls) if t == "har3" else analyse_har2(r2)
             keep = {k: v for k, v in res.items() if k not in ("descriptive", "parser_diagnostic")}
             if t == "har3":  # window labelings (AMENDMENTS A3) are scorer-dependent too
-                keep["descriptive"] = {"swap_windows": res["descriptive"]["swap_windows"]}
+                keep["descriptive"] = {k: res["descriptive"][k] for k in ("swap_windows", "conflict_follow")}
             done2.append((r2, keep, use_cls))
         holm_all(done2)
         for run, res, use_cls in done2:

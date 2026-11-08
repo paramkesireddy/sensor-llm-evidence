@@ -108,3 +108,14 @@ def test_reorder_conditional_splits_changed_moved_and_identical():
     assert (v["identical"]["n_a_only"], v["identical"]["n_b_only"]) == (2, 0)
     assert abs(v["identical_direction_binom_p"] - 0.5) < 1e-12  # exact two-sided, 2 of 2
     assert abs(v["delta_all"] + 8 / 20) < 1e-12
+
+
+def test_conflict_follow_counts_abstention_as_not_donor():
+    recs = []
+    for arm, key in (("conflict_seq", "seq_class"), ("conflict_stats", "stats_class")):
+        for i, pred in enumerate(["WALKING_UPSTAIRS", None, "LAYING", "WALKING_UPSTAIRS"], 1):
+            recs.append({"arm": arm, "gt": "LAYING", "i": i, "pred": pred, "correct": pred == "LAYING",
+                         "meta": {key: "WALKING_UPSTAIRS"}})
+    v = D.conflict_follow(T.Paired(_run(recs)))
+    assert v["conflict_seq"]["n"] == 4 and v["conflict_seq"]["n_donor"] == 2
+    assert abs(v["conflict_seq"]["p_donor"]["est"] - 0.5) < 1e-12
